@@ -1,9 +1,22 @@
+import re
+
 from rest_framework import serializers
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from .models import User, Profile
+
+
+def _normalize_mainland_mobile(value):
+    digits = re.sub(r"\D", "", str(value or ""))
+    if digits.startswith("0086") and len(digits) == 15:
+        digits = digits[4:]
+    elif digits.startswith("86") and len(digits) == 13:
+        digits = digits[2:]
+    if not re.fullmatch(r"1[3-9]\d{9}", digits):
+        raise serializers.ValidationError("请输入有效的中国大陆 11 位手机号。")
+    return f"+86{digits}"
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -112,36 +125,16 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
         fields = (
             "phone_number",
-            "email",
             "password",
             "display_name",
         )
 
-
     def validate_phone_number(self, value):
-        """  Validate phone number.  """
-
-        value = (
-            value.strip()
-            .replace(" ", "")
-            .replace("-", "")
-            .replace("(", "")
-            .replace(")", "")
-        )
-
-        if not value.startswith("+"):
-            raise serializers.ValidationError(
-                "Phone number must be in international format (e.g. +923130067082)."
-            )
-
-        if not value[1:].isdigit() or not 8 <= len(value) - 1 <= 15:
-            raise serializers.ValidationError(
-                "Enter a valid phone number with country code, using digits only (e.g. +923130067082)."
-            )
+        value = _normalize_mainland_mobile(value)
 
         if User.objects.filter(phone_number=value).exists():
             raise serializers.ValidationError(
-                "A user with this phone number already exists."
+                "这个手机号已经注册过了。"
             )
 
         return value
@@ -166,7 +159,6 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         display_name = (validated_data.pop("display_name", "") or "").strip()
         user = User.objects.create_user(
             phone_number=validated_data["phone_number"],
-            email=validated_data.get("email"),
             password=validated_data["password"],
         )
         if display_name:
@@ -187,6 +179,9 @@ class LoginSerializer(serializers.Serializer):
         style={"input_type": "password"},
     )
 
+    def validate_phone_number(self, value):
+        return _normalize_mainland_mobile(value)
+
     def validate(self, attrs):
         """
         Validate user credentials.
@@ -194,14 +189,7 @@ class LoginSerializer(serializers.Serializer):
 
         password = attrs.get("password")
 
-        phone_number = (
-            attrs.get("phone_number", "")
-            .strip()
-            .replace(" ", "")
-            .replace("-", "")
-            .replace("(", "")
-            .replace(")", "")
-        )
+        phone_number = attrs["phone_number"]
 
         user = authenticate(
             phone_number=phone_number,
@@ -210,12 +198,12 @@ class LoginSerializer(serializers.Serializer):
 
         if not user:
             raise serializers.ValidationError(
-                "Invalid credentials."
+                "手机号或密码错误。"
             )
 
         if not user.is_active:
             raise serializers.ValidationError(
-                "This account is inactive."
+                "此账号已停用。"
             )
 
         attrs["user"] = user

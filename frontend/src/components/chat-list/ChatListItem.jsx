@@ -31,7 +31,7 @@ export function Ticks({ message, size = 16 }) {
 function Preview({ room, me, senderName, typingText, preview, reacted }) {
   const message = room.lastMessage;
   if (typingText) return <span className="chat-item__typing">{typingText}</span>;
-  if (reacted) return <span className="chat-item__text">{preview}</span>;
+  if (reacted) return <span className="chat-item__text" data-i18n-skip="true">{preview}</span>;
   if (!message) return <span className="chat-item__placeholder">{room.isGroup ? "Group created" : "Tap to start chatting"}</span>;
 
   const isOwn = Number(message.sender?.id) === Number(me?.id);
@@ -45,7 +45,7 @@ function Preview({ room, me, senderName, typingText, preview, reacted }) {
   }
   if (kind === "group_event") {
     // System message: the actor is the sender, no ticks / "Name:" prefix.
-    return <span className="chat-item__text">{previewText(message, me?.id, () => senderName)}</span>;
+    return <span className="chat-item__text" data-i18n-skip="true">{previewText(message, me?.id, () => senderName)}</span>;
   }
   if (kind === "call") {
     const summary = callSummary(parseSpecial(message.content), me?.id);
@@ -60,7 +60,7 @@ function Preview({ room, me, senderName, typingText, preview, reacted }) {
   if (kind === "system") {
     return (
       <span className="chat-item__system">
-        <Timer size={14} /> <span className="chat-item__text">{text}</span>
+        <Timer size={14} /> <span className="chat-item__text" data-i18n-skip="true">{text}</span>
       </span>
     );
   }
@@ -70,7 +70,7 @@ function Preview({ room, me, senderName, typingText, preview, reacted }) {
       {isOwn ? <Ticks message={message} /> : null}
       {room.isGroup && !isOwn && senderName ? <span className="chat-item__sender">{senderName}: </span> : null}
       {Icon ? <Icon size={15} className="chat-item__kind" /> : null}
-      <span className="chat-item__text">{text}</span>
+      <span className="chat-item__text" data-i18n-skip="true">{text}</span>
     </>
   );
 }

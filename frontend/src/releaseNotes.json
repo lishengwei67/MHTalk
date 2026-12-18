@@ -2,96 +2,96 @@
   {
     "version": "1.41.0",
     "date": "2026-12-12",
-    "title": "Security update",
+    "title": "安全更新",
     "items": [
-      "Your sign-in is now kept in a protected cookie the page itself can't read, so it's much harder to steal. You stay signed in as before.",
-      "Stricter protection against malicious scripts and too many wrong password attempts.",
-      "Call history now loads older calls as you scroll."
+      "登录状态现在保存在网页无法读取的安全 Cookie 中，更难被窃取。你的登录状态会像以前一样保持。",
+      "加强了对恶意脚本和多次密码错误尝试的防护。",
+      "通话记录现在会在滚动时继续加载更早的通话。"
     ]
   },
   {
     "version": "1.40.0",
     "date": "2026-11-11",
-    "title": "Swipe to reply, safer view once",
+    "title": "滑动回复，更安全的阅后即焚",
     "items": [
-      "Swipe a message to the right to reply, like WhatsApp.",
-      "View once media now opens only on your phone, like WhatsApp (computers can't block screenshots). On the phone it hides when you switch apps, can't be saved, and shows your number as a watermark."
+      "向右滑动消息即可回复，操作方式类似 WhatsApp。",
+      "阅后即焚媒体现在只能在手机上打开（电脑无法阻止截图）。切换应用时内容会隐藏，不能保存，并会显示手机号水印。"
     ]
   },
   {
     "version": "1.39.0",
     "date": "2026-11-07",
-    "title": "Sticker packs, better emoji & GIF search, update card",
+    "title": "贴纸包、更好的表情和 GIF 搜索、更新提示",
     "items": [
-      "Ready sticker packs for everyone: MHTalk Buddy, Kitty and \"Say it\" (Salam, Shukriya, InshaAllah, LOL…).",
-      "Search stickers by word: love, lol, salam, sad…",
-      "Emoji search now finds every emoji (try \"cry\", \"red heart\", \"pizza\").",
-      "GIF tab has quick chips: Haha, Love, Sad, Wow, Party and more.",
-      "New versions show a small card: Update now or Later. It hides by itself after a few seconds and stays in Settings → App update.",
-      "Installed app: share photos, videos, GIFs or stickers from other apps (Share → MHTalk) and pick the chats to send to."
+      "所有人都可以使用贴纸包：MHTalk Buddy、Kitty 和“说出来”（问候、感谢、祝福、大笑等）。",
+      "可以按关键词搜索贴纸：爱、笑、问候、难过…",
+      "表情搜索现在可以查找所有表情（试试“哭”“红心”“披萨”）。",
+      "GIF 标签页新增快捷分类：大笑、爱、难过、惊讶、派对等。",
+      "发现新版本时会显示提示卡片，可选择“立即更新”或“稍后”。几秒后提示会自动隐藏，也可以在“设置 → 应用更新”中查看。",
+      "已安装应用：可以从其他应用分享照片、视频、GIF 或贴纸（分享 → MHTalk），再选择要发送到的聊天。"
     ]
   },
   {
     "version": "1.38.0",
     "date": "2026-11-06",
-    "title": "Trim videos, GIF & sticker favourites, new status screen",
+    "title": "裁剪视频、收藏 GIF 和贴纸、新版状态页面",
     "items": [
-      "Cut a video before sending: drag the white handles at the start or end (chats and status).",
-      "Status videos are kept to 60 seconds, like WhatsApp.",
-      "New status screen: caption on its own line, then \"Status (audience)\" and the green send button.",
-      "Choose audience opens as a sheet: My contacts, My contacts except…, Only share with…, Everyone.",
-      "GIF tab shows \"Recent\" GIFs from your chats, including ones others sent you.",
-      "Long-press a sticker someone sent → \"Add to my stickers\" to keep it in your Sticker tab."
+      "发送前可以裁剪视频：拖动开头或结尾的白色控制点（聊天和状态均可）。",
+      "状态视频最长 60 秒，与 WhatsApp 一致。",
+      "状态页面已更新：说明文字单独显示，下面是“状态（可见范围）”和绿色发送按钮。",
+      "点击选择可见范围后会打开面板：我的联系人、我的联系人（除所选对象外）、仅分享给所选联系人、所有人。",
+      "GIF 标签页会显示聊天中的“最近使用”GIF，也包括别人发给你的 GIF。",
+      "长按别人发来的贴纸，选择“添加到我的贴纸”，即可保存在贴纸标签页中。"
     ]
   },
   {
     "version": "1.37.0",
     "date": "2026-11-06",
-    "title": "App updates in Settings",
+    "title": "在设置中查看应用更新",
     "items": [
-      "Settings now shows a green dot when a new version of MHTalk is ready.",
-      "Open Settings → App update to read what's new and update when you want.",
-      "Your chats, messages and login stay the same after updating."
+      "MHTalk 有新版本时，设置中会显示绿色提示点。",
+      "打开“设置 → 应用更新”查看更新内容，并可随时更新。",
+      "更新后聊天、消息和登录状态都会保留。"
     ]
   },
   {
     "version": "1.36.0",
     "date": "2026-11-06",
-    "title": "WhatsApp-style message bar",
+    "title": "WhatsApp 风格的消息输入栏",
     "items": [
-      "Desktop: attach (📎) on the far left, then emoji, the message box, camera and the mic.",
-      "Phones: the emoji, GIF and sticker panel opens under the message box in place of the keyboard, with a ⌫ delete key.",
-      "Video previews fit the screen before sending.",
-      "Send contacts looks like WhatsApp Web, with \"You\" and \"Contacts on MHTalk\"."
+      "桌面端：最左侧是附件（📎），随后依次为表情、消息输入框、摄像头和麦克风。",
+      "手机端：表情、GIF 和贴纸面板会在输入框下方打开并替代键盘，面板内带有 ⌫ 删除键。",
+      "发送前的视频预览会适配屏幕。",
+      "联系人发送界面采用 WhatsApp Web 风格，分为“你”和“MHTalk 联系人”。"
     ]
   },
   {
     "version": "1.35.0",
     "date": "2026-11-06",
-    "title": "Safer start-up",
+    "title": "更安全的启动流程",
     "items": [
-      "If something goes wrong while opening, you see Reload / Reset app instead of a black screen.",
-      "After an update, old saved files are refreshed automatically."
+      "如果启动时出错，会显示“重新加载”或“重置应用”，而不是黑屏。",
+      "更新后会自动刷新旧的缓存文件。"
     ]
   },
   {
     "version": "1.34.0",
     "date": "2026-11-06",
-    "title": "Long messages and bigger files",
+    "title": "更长的消息和更大的文件",
     "items": [
-      "Very long messages show \"Read more\".",
-      "Press and hold a message: first the reactions, keep holding to select it.",
-      "Send photos, videos and documents up to 100 MB."
+      "很长的消息会显示“阅读更多”。",
+      "长按消息会先显示表情回应选项，继续按住即可选择消息。",
+      "可发送最大 100 MB 的照片、视频和文档。"
     ]
   },
   {
     "version": "1.33.0",
     "date": "2026-11-06",
-    "title": "Status privacy and call info",
+    "title": "状态隐私和通话详情",
     "items": [
-      "\"My contacts\" status is only shown to people you saved.",
-      "Call info lists the calls of the day you tapped.",
-      "Share a contact from Contacts or Contact info."
+      "“我的联系人”状态只会展示给你已保存的联系人。",
+      "通话详情会列出你点击的日期中的通话。",
+      "可以从联系人列表或联系人详情中分享联系人。"
     ]
   }
 ]

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "MHTalk",
   "short_name": "MHTalk",
-  "description": "Simple, real-time messaging, voice and video calls.",
+  "description": "支持实时消息、语音和视频通话的即时通讯应用。",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

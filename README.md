@@ -290,6 +290,7 @@ frontend on every push ([`.github/workflows/django.yml`](.github/workflows/djang
 |---|---|
 | **[docs/DEPLOY_ORACLE.md](docs/DEPLOY_ORACLE.md)** | Step by step: free Oracle Cloud VM, free domain, HTTPS, TURN, backups |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Architecture, scaling notes, other free options (Render + Neon), AWS |
+| [docs/DEPLOY_REMOTE_CN.md](docs/DEPLOY_REMOTE_CN.md) | 中文：远程演示部署、正式 HTTPS 部署和日常运维 |
 
 Production is a single command:
 

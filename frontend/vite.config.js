@@ -10,16 +10,18 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: "http://localhost:8001",
-        changeOrigin: true,
+        // Keep the browser's Host header so cookie-refresh Origin validation
+        // sees the same host on the proxied request.
+        changeOrigin: false,
       },
       "/media": {
         target: "http://localhost:8001",
-        changeOrigin: true,
+        changeOrigin: false,
       },
       "/ws": {
         target: "ws://localhost:8001",
         ws: true,
-        changeOrigin: true,
+        changeOrigin: false,
       },
     },
   },

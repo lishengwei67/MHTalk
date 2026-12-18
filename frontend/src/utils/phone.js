@@ -18,6 +18,8 @@ export function looksLikePhone(value) {
 /** "+923130067082" -> "+92 313 0067082" (display only). */
 export function formatPhone(value) {
   const phone = String(value || "");
+  const china = phone.match(/^\+86(1[3-9]\d)(\d{4})(\d{4})$/);
+  if (china) return `+86 ${china[1]} ${china[2]} ${china[3]}`;
   const match = phone.match(/^\+92(\d{3})(\d{7})$/);
   if (match) return `+92 ${match[1]} ${match[2]}`;
   const generic = phone.match(/^\+(\d{1,3})(\d{3})(\d{3,4})(\d{0,4})$/);

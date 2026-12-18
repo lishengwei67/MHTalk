@@ -6,6 +6,7 @@ import "./styles/index.css";
 import { initTheme } from "./services/theme";
 import { registerServiceWorker } from "./services/pwa";
 import { initMonitoring } from "./services/monitoring";
+import { initChineseUI } from "./i18n/zh";
 
 initTheme();
 registerServiceWorker();
@@ -18,3 +19,5 @@ createRoot(document.getElementById("root")).render(
     </AppErrorBoundary>
   </StrictMode>,
 );
+
+initChineseUI();
