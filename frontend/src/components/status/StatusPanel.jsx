@@ -6,7 +6,6 @@ import { detailTime } from "../../utils/format";
 import { contactsByUser, displayUserName } from "../../utils/messages";
 import { Avatar, EmptyState, IconButton, Menu, MenuButton, PanelHeader, Spinner } from "../common/ui";
 import { normalizeFiles, validateFiles } from "../../utils/files";
-import { useMediaQuery } from "../../hooks";
 import StatusComposer from "./StatusComposer";
 import StatusViewer from "./StatusViewer";
 import { getStatusPrivacy, setStatusPrivacy } from "./statusPrefs";
@@ -22,11 +21,11 @@ function PrivacyView({ onBack }) {
 
   return (
     <section className="panel">
-      <PanelHeader title="Status privacy" onBack={onBack} variant="sub" />
+      <PanelHeader title="状态可见范围" onBack={onBack} variant="sub" />
       <div className="panel__scroll">
         <StatusPrivacyEditor value={value} onChange={update} />
         <p className="info-muted info-pad">
-          <Lock size={12} /> Changes to your privacy settings won't affect status updates that you've sent already.
+          <Lock size={12} /> 已发布状态的可见范围不会随此设置变化。
         </p>
       </div>
     </section>
@@ -34,7 +33,6 @@ function PrivacyView({ onBack }) {
 }
 
 export default function StatusPanel() {
-  const compact = useMediaQuery("(max-width: 900px)");
   const me = useStore((state) => state.me);
   const feed = useStore((state) => state.statusFeed);
   const mine = useStore((state) => state.myStatuses);
@@ -72,38 +70,38 @@ export default function StatusPanel() {
   if (view === "privacy") return <PrivacyView onBack={() => setView("list")} />;
 
   const addItems = [
-    { label: "Photos & videos", icon: ImageIcon, onClick: () => fileRef.current?.click() },
-    { label: "Text", icon: Pencil, onClick: () => setComposer({ mode: "text" }) },
+    { label: "添加图片或视频", icon: ImageIcon, onClick: () => fileRef.current?.click() },
+    { label: "发布文字", icon: Pencil, onClick: () => setComposer({ mode: "text" }) },
   ];
 
   return (
     <section className="panel status-panel">
       <PanelHeader
-        title={compact ? "Updates" : "Status"}
+        title="状态"
         actions={
           <>
-            <IconButton icon={Plus} label="Add status" onClick={(event) => setAddAnchor(event.currentTarget)} />
-            <MenuButton icon={MoreVertical} label="Menu" items={[{ label: "Status privacy", icon: Lock, onClick: () => setView("privacy") }]} />
+            <IconButton icon={Plus} label="添加状态" onClick={(event) => setAddAnchor(event.currentTarget)} />
+            <MenuButton icon={MoreVertical} label="更多选项" items={[{ label: "状态可见范围", icon: Lock, onClick: () => setView("privacy") }]} />
           </>
         }
       />
       <div className="panel__scroll">
         <div className="list-pad">
           <div className="row status-row">
-            <button type="button" className="status-row__avatar" onClick={() => (myGroup ? openGroup([myGroup], 0) : fileRef.current?.click())} aria-label="My status">
+            <button type="button" className="status-row__avatar" onClick={() => (myGroup ? openGroup([myGroup], 0) : fileRef.current?.click())} aria-label="我的状态">
               <Avatar src={me.profile?.profile_picture} name={me.profile?.display_name} size={46} ring={myGroup ? "seen" : undefined} />
               {!myGroup ? <span className="status-row__plus"><Plus size={14} strokeWidth={3} /></span> : null}
             </button>
             <button type="button" className="row__body status-row__body" onClick={() => (myGroup ? openGroup([myGroup], 0) : fileRef.current?.click())}>
-              <span className="row__title">My status</span>
-              <span className="row__subtitle">{myGroup ? `${mine.length} update${mine.length > 1 ? "s" : ""} · ${detailTime(mine[0]?.created_at)}` : "Click to add status update"}</span>
+              <span className="row__title">我的状态</span>
+              <span className="row__subtitle">{myGroup ? `${mine.length} 条状态 · ${detailTime(mine[0]?.created_at)}` : "点击添加状态"}</span>
             </button>
           </div>
         </div>
 
         {!loaded ? <div className="list-loading"><Spinner /></div> : null}
 
-        {recent.length ? <div className="section-label section-label--plain">Recent</div> : null}
+        {recent.length ? <div className="section-label section-label--plain">最近更新</div> : null}
         <div className="list-pad">
           {recent.map((group, index) => (
             <button key={group.user.id} type="button" className="row status-row" onClick={() => openGroup(recent, index)}>
@@ -116,7 +114,7 @@ export default function StatusPanel() {
           ))}
         </div>
 
-        {viewed.length ? <div className="section-label section-label--plain">Viewed</div> : null}
+        {viewed.length ? <div className="section-label section-label--plain">已查看</div> : null}
         <div className="list-pad">
           {viewed.map((group, index) => (
             <button key={group.user.id} type="button" className="row status-row" onClick={() => openGroup(viewed, index)}>
@@ -130,9 +128,9 @@ export default function StatusPanel() {
         </div>
 
         {loaded && !feed.length ? (
-          <EmptyState text="No status updates from your contacts yet. Status updates disappear after 24 hours." />
+          <EmptyState text="还没有新的状态。状态会在 24 小时后消失。" />
         ) : null}
-        <p className="info-muted info-pad status-foot"><Lock size={12} /> Status updates are only shown to the audience you choose.</p>
+        <p className="info-muted info-pad status-foot"><Lock size={12} /> 状态只会显示给你选择的对象。</p>
       </div>
 
       <input

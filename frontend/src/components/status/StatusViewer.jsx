@@ -29,7 +29,7 @@ function markSeenLocally(statusId) {
   dispatch({ type: "status/set", feed, mine: state.myStatuses });
 }
 
-/** "Viewed by" sheet shown inside the viewer (the status stays paused while it's open). */
+/** 状态查看列表。 */
 function ViewersSheet({ statusId, count, onClose }) {
   const contacts = useStore((state) => state.contacts);
   const contactMap = useMemo(() => contactsByUser(contacts), [contacts]);
@@ -51,14 +51,14 @@ function ViewersSheet({ statusId, count, onClose }) {
   }, [statusId, key]);
   const rows = result.rows;
   return (
-    <div className="status-sheet" role="dialog" aria-label="Viewed by" onPointerDown={(event) => event.stopPropagation()}>
+    <div className="status-sheet" role="dialog" aria-label="查看者" onPointerDown={(event) => event.stopPropagation()}>
       <header className="status-sheet__head">
-        <strong>Viewed by {rows ? rows.length : count ?? ""}</strong>
-        <IconButton icon={X} label="Close viewers" onClick={onClose} />
+        <strong>查看者 {rows ? rows.length : count ?? ""}</strong>
+        <IconButton icon={X} label="关闭查看者列表" onClick={onClose} />
       </header>
       <div className="status-sheet__list">
         {!rows ? <div className="list-loading"><Spinner /></div> : null}
-        {rows && !rows.length ? <p className="status-sheet__empty">No views yet</p> : null}
+        {rows && !rows.length ? <p className="status-sheet__empty">还没有人查看</p> : null}
         {rows?.map((row) => (
           <div key={row.id} className="row row--static">
             <Avatar src={row.viewer?.profile?.profile_picture} name={displayUserName(row.viewer, contactMap)} size={40} />
@@ -96,7 +96,7 @@ export default function StatusViewer({ groups, startGroup = 0, startStatusId, on
   const liveViews = useStore((state) => (isMine && status ? state.myStatuses.find((item) => item.id === status.id)?.views_count : undefined));
   const viewsCount = liveViews ?? status?.views_count ?? 0;
   const owner = group?.user;
-  const ownerName = isMine ? "My status" : displayUserName(owner, contactMap);
+  const ownerName = isMine ? "我的状态" : displayUserName(owner, contactMap);
 
   const next = useCallback(() => {
     setProgress(0);
@@ -239,10 +239,10 @@ export default function StatusViewer({ groups, startGroup = 0, startStatusId, on
           {status.status_type !== "TEXT" && status.content ? <p className="status-viewer__caption">{status.content}</p> : null}
         </div>
 
-        <button type="button" className="status-viewer__nav status-viewer__nav--prev" onClick={previous} aria-label="Previous status" disabled={index === 0 && groupIndex === 0}>
+        <button type="button" className="status-viewer__nav status-viewer__nav--prev" onClick={previous} aria-label="上一条状态" disabled={index === 0 && groupIndex === 0}>
           <ChevronLeft size={28} />
         </button>
-        <button type="button" className="status-viewer__nav status-viewer__nav--next" onClick={next} aria-label="Next status">
+        <button type="button" className="status-viewer__nav status-viewer__nav--next" onClick={next} aria-label="下一条状态">
           <ChevronRight size={28} />
         </button>
 

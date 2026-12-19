@@ -279,7 +279,7 @@ const lastTen = (value) => phoneDigits(value).slice(-10);
 
 /**
  * Shared contact bubble, WhatsApp style: picture + name, then
- * "Message" and "Add contact" (only when the number isn't saved yet).
+ * "Message" and "个人主页" (only when the number isn't saved yet).
  */
 export function ContactCard({ content, onAction }) {
   const card = content && typeof content === "object" ? content : {};
@@ -316,11 +316,7 @@ export function ContactCard({ content, onAction }) {
           <button type="button" onClick={(event) => { event.stopPropagation(); onAction("message", event); }}>
             Message
           </button>
-          {known?.saved ? null : (
-            <button type="button" onClick={(event) => { event.stopPropagation(); onAction("add", event); }}>
-              Add contact
-            </button>
-          )}
+          <button type="button" onClick={(event) => { event.stopPropagation(); onAction("profile", event); }}>个人主页</button>
         </div>
       )}
     </div>

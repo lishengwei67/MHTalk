@@ -23,13 +23,12 @@
 		# Django's own stricter policy on /api and the /media policy below win).
 		# No inline or eval'd scripts. connect-src: this site's API + its
 		# WebSockets, and GIPHY (GIF picker); {$MEDIA_ORIGIN} adds the object
-		# storage host only when uploads live there (empty otherwise). Calls use WebRTC/TURN, which CSP
-		# does not govern; the TURN server list comes from /api/calls/ice-servers/.
+		# storage host only when uploads live there (empty otherwise).
 		?Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https://*.giphy.com {$MEDIA_ORIGIN}; font-src 'self' data:; connect-src 'self' wss://{host} https://*.giphy.com {$MEDIA_ORIGIN}; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		?X-Frame-Options DENY
 	}
 
-	# Backend: REST API, WebSockets (chat + call signalling), the Django
+	# Backend: REST API, chat WebSockets, the Django
 	# admin and its static files. The admin is not public: Django serves it
 	# only on the secret ADMIN_URL path (e.g. /admin/<secret>/ or
 	# /api/<secret>/); every other /admin/... address answers 404.

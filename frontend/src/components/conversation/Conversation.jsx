@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Forward, MoreVertical, Reply, Star, Trash2, CheckSquare, X } from "lucide-react";
 import { errorMessage } from "../../api/client";
-import { contactsApi } from "../../api/endpoints";
-import { formatPhone, phoneDigits } from "../../utils/phone";
-import { callUser } from "../calls/callUser";
+import { phoneDigits } from "../../utils/phone";
 import { useMediaQuery } from "../../hooks";
 import { toast } from "../../services/toast";
 import { applyMessagePatch, openChatWith, reactTo, retryMessage, sendFile, toggleStar, votePoll } from "../../store/actions";
 import { getState, useStore } from "../../store/store";
-import { attachmentKind, contactsByUser, displayUserName, groupAbilities, isSavedContact, messageKind, profileName, roomTitle, canOpenViewOnceHere } from "../../utils/messages";
-import { askBlock } from "../chat-list/roomMenu";
+import { attachmentKind, contactsByUser, displayUserName, groupAbilities, messageKind, roomTitle, canOpenViewOnceHere } from "../../utils/messages";
 import { IconButton, Menu } from "../common/ui";
 import { useApp } from "../layout/AppContext";
-import { useCalls } from "../calls/callContext";
-import GroupCallBanner from "../calls/GroupCallBanner";
 import Lightbox from "../media/Lightbox";
 import MediaComposer from "../media/MediaComposer";
 import { normalizeFiles, validateFiles } from "../../utils/files";
@@ -24,8 +19,6 @@ import MessageList from "./MessageList";
 import PinnedBar from "./PinnedBar";
 import ReactionPicker from "./ReactionPicker";
 import { DeleteMessagesDialog, ForwardDialog, ReactionsDialog } from "./dialogs";
-import { confirmAction } from "../common/dialogs";
-import ViewContactDialog from "./ViewContactDialog";
 import { DisappearingDialog, PollVotesDialog, ViewOncePhoneOnly, ViewOnceViewer } from "./FeatureDialogs";
 import StatusViewer from "../status/StatusViewer";
 
@@ -35,15 +28,11 @@ import StatusViewer from "../status/StatusViewer";
  */
 export default function Conversation({ roomId }) {
   const app = useApp();
-  const calls = useCalls();
   const room = useStore((state) => state.rooms[roomId]);
   const me = useStore((state) => state.me);
   const contacts = useStore((state) => state.contacts);
   const blocked = useStore((state) => (room?.otherUser ? state.blocked.includes(Number(room.otherUser.id)) : false));
   const contactMap = useMemo(() => contactsByUser(contacts), [contacts]);
-  const unknownSender = Boolean(
-    room && !room.isGroup && room.otherUser && !room.otherUser.is_deleted && Number(room.otherUser.id) !== Number(me.id) && !isSavedContact(room.otherUser, contactMap),
-  );
   const compact = useMediaQuery("(max-width: 900px)");
 
   const [initialUnread] = useState(() => room?.unread || 0);
@@ -92,7 +81,7 @@ export default function Conversation({ roomId }) {
 
   const messagesFor = useCallback(() => getState().messages[roomId]?.items || [], [roomId]);
 
-  const openInfo = useCallback(() => app.openDrawer(room?.isGroup ? "group" : "contact", { roomId }), [app, room?.isGroup, roomId]);
+  const openInfo = useCallback(() => app.openSocialProfile(room?.otherUser?.id), [app, room?.otherUser?.id]);
 
   // Arrow-up in an empty composer edits your last message (like WhatsApp Web).
   useEffect(() => {
@@ -156,58 +145,19 @@ export default function Conversation({ roomId }) {
   );
 
   // Shared contact card: Message / Voice call / Video call / Add to contacts.
-  const [viewContact, setViewContact] = useState(null);
-  const handleContactCard = useCallback(
-    (message, payload) => {
-      const card = typeof message.content === "object" && message.content ? message.content : {};
-      const phone = card.phone;
-      if (!phone) return;
-      const resolve = async () => {
-        try {
-          const found = await contactsApi.lookup(phone);
-          if (found?.is_self) return found.user;
-          if (!found?.user) throw new Error("missing");
-          return found.user;
-        } catch {
-          toast.error(`${card.name || phone} isn't on MHTalk.`);
-          return null;
-        }
-      };
-      const openChat = async () => {
-        const user = await resolve();
-        if (!user) return;
-        try {
-          app.openRoom(await openChatWith(user));
-        } catch (error) {
-          toast.error(errorMessage(error));
-        }
-      };
-      const isMe = phoneDigits(getState().me?.phone_number).slice(-10) === phoneDigits(phone).slice(-10);
-      if (payload?.action === "message") {
-        if (isMe) toast("This is your own number.");
-        else openChat();
-        return;
-      }
-      if (payload?.action === "add") {
-        app.pushPanel("newContact", { initialPhone: phone, initialName: card.name });
-        return;
-      }
-      const saved = isMe || (getState().contacts || []).some((contact) => phoneDigits(contact.contact_user?.phone_number).slice(-10) === phoneDigits(phone).slice(-10));
-      setViewContact({
-        card,
-        isMe,
-        saved,
-        onMessage: openChat,
-        onCall: async (type) => {
-          const user = await resolve();
-          if (user) callUser(user, type, calls.startCall);
-        },
-        onAdd: () => app.pushPanel("newContact", { initialPhone: phone, initialName: card.name }),
-        onCopy: () => navigator.clipboard?.writeText(formatPhone(phone)).then(() => toast("Number copied")),
-      });
-    },
-    [app, calls],
-  );
+  const handleContactCard = useCallback((message) => {
+    const card = typeof message.content === "object" && message.content ? message.content : {};
+    const phone = card.phone;
+    if (!phone) return;
+    const state = getState();
+    const sameNumber = (user) => user && phoneDigits(user.phone_number) === phoneDigits(phone);
+    const user = [state.me, ...state.contacts.map((item) => item.contact_user), ...Object.values(state.rooms).map((item) => item.otherUser)].find(sameNumber);
+    if (user) app.openSocialProfile(user.id);
+    else {
+      app.setSection("contacts");
+      toast("请通过昵称查找并关注该用户。");
+    }
+  }, [app]);
 
   const handleAction = useCallback(
     (type, message, payload) => {
@@ -262,18 +212,6 @@ export default function Conversation({ roomId }) {
           }
           break;
         }
-        case "call": {
-          // Tapping a call card asks first, and calls back the same way
-          // (voice for a voice call, video for a video call), like WhatsApp.
-          const video = payload.type === "video";
-          confirmAction({
-            title: `${video ? "Video" : "Voice"} call ${title}?`,
-            message: room?.isGroup ? "Everyone in the group will be called." : "",
-            confirmLabel: video ? "Video call" : "Call",
-            onConfirm: () => calls.startCall(room, payload.type),
-          });
-          break;
-        }
         case "contact":
           handleContactCard(message, payload);
           break;
@@ -315,7 +253,7 @@ export default function Conversation({ roomId }) {
           break;
       }
     },
-    [openMedia, roomId, calls, room, handleContactCard, isMember, me.id, app, selectedIds, pressSelect, title],
+    [openMedia, roomId, handleContactCard, isMember, me.id, app, selectedIds, pressSelect],
   );
 
   function messageMenuItems(message) {
@@ -341,7 +279,6 @@ export default function Conversation({ roomId }) {
 
   const selectedMessages = messagesFor().filter((message) => selectedIds.includes(message.id));
   const forwardable = selectedMessages.filter((message) => !message.is_view_once);
-  const starrable = forwardable;
 
   const selectionBar = selectMode ? (
         <div className={`selection-bar ${compact ? "selection-bar--top" : ""}`}>
@@ -351,12 +288,12 @@ export default function Conversation({ roomId }) {
             {selectedMessages.length === 1 && isMember && !selectedMessages[0].is_deleted ? (
               <IconButton icon={Reply} label="Reply" onClick={() => { handleAction("reply", selectedMessages[0]); setSelectMode(false); setSelectedIds([]); }} />
             ) : null}
-            <IconButton icon={Star} label="Star" disabled={!starrable.length} onClick={() => toggleStar(roomId, starrable, !starrable.every((m) => m.is_starred))} />
             <IconButton icon={Copy} label="Copy" disabled={!selectedIds.length} onClick={() => {
               const text = selectedMessages.filter((m) => m.content && typeof m.content === "string" && !m.content.startsWith("__MHTALK_")).map((m) => m.content).join("\n");
               if (text) navigator.clipboard?.writeText(text).then(() => toast("Copied"));
             }} />
             <IconButton icon={Forward} label="Forward" disabled={!forwardable.length || forwardable.length !== selectedMessages.length} onClick={() => setDialog({ type: "forward", messages: forwardable })} />
+            <IconButton icon={Star} label="加星标" disabled={!selectedMessages.length || selectedMessages.some((message) => !message.id || message.is_deleted)} onClick={() => toggleStar(roomId, selectedMessages, !selectedMessages.every((message) => message.is_starred))} />
             <IconButton icon={Trash2} label={canDeleteForEveryone(selectedMessages, me.id) ? "Delete" : "Delete for me"} disabled={!selectedIds.length} onClick={() => setDialog({ type: "delete", messages: selectedMessages })} />
             {selectedMessages.length === 1 ? (
               <IconButton icon={MoreVertical} label="More" onClick={(event) => setMenu({ anchor: event.currentTarget, message: selectedMessages[0], fromSelection: true })} />
@@ -399,35 +336,13 @@ export default function Conversation({ roomId }) {
         onOpenInfo={openInfo}
         onSearch={() => app.openDrawer("search", { roomId })}
         onSelect={() => { setPressSelect(false); setSelectMode(true); }}
-        onStarred={() => app.pushPanel("starred", { roomId })}
         onClose={app.closeRoom}
-        onCall={(type) => calls.startCall(room, type)}
+        onStarred={() => app.pushPanel("starred", { roomId })}
       />
 
-      <GroupCallBanner room={room} />
       <PinnedBar room={room} me={me} canPin={isMember && !blocked} />
 
       <div className="conversation__body">
-        {unknownSender ? (
-          <div className="unknown-banner" role="region" aria-label="Unknown number">
-            <div className="unknown-banner__text">
-              {profileName(room.otherUser) ? <strong>~ {profileName(room.otherUser)}</strong> : null}
-              <span>Not a contact</span>
-            </div>
-            <div className="unknown-banner__actions">
-              <button type="button" className="btn btn--outline-danger" onClick={() => askBlock(room, title, blocked)}>
-                {blocked ? "Unblock" : "Block"}
-              </button>
-              <button
-                type="button"
-                className="btn btn--outline"
-                onClick={() => app.pushPanel("newContact", { initialPhone: room.otherUser.phone_number })}
-              >
-                Add to contacts
-              </button>
-            </div>
-          </div>
-        ) : null}
         <MessageList
           room={room}
           me={me}
@@ -464,7 +379,6 @@ export default function Conversation({ roomId }) {
         />
       )}
 
-      {viewContact ? <ViewContactDialog {...viewContact} onClose={() => setViewContact(null)} /> : null}
       {menu ? <Menu anchor={menu.anchor} items={messageMenuItems(menu.message)} onClose={() => setMenu(null)} align={Number(menu.message.sender?.id) === Number(me.id) ? "right" : "left"} /> : null}
       {reacting ? (
         <ReactionPicker

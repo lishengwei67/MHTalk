@@ -9,9 +9,9 @@ const PREFS_KEY = "mhtalk_notification_prefs";
 
 export function getNotificationPrefs() {
   try {
-    return { sound: true, desktop: false, preview: true, enterToSend: true, backgroundPush: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+    return { sound: true, desktop: false, preview: true, backgroundPush: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
   } catch {
-    return { sound: true, desktop: false, preview: true, enterToSend: true, backgroundPush: false };
+    return { sound: true, desktop: false, preview: true, backgroundPush: false };
   }
 }
 
@@ -55,28 +55,7 @@ export function showDesktopNotification(title, body, onClick, options = {}) {
 }
 
 let baseTitle = "MHTalk";
-let titleOverride = null;
 export function setTitleBadge(count) {
   baseTitle = count > 0 ? `(${count}) MHTalk` : "MHTalk";
-  if (!titleOverride) document.title = baseTitle;
-}
-
-/** A call shows in the tab title ("📞 Ayesha is calling…" blinks). Pass null to clear. */
-let titleTimer = null;
-export function setCallTitle(text, { blink = false } = {}) {
-  window.clearInterval(titleTimer);
-  titleTimer = null;
-  titleOverride = text;
-  if (!text) {
-    document.title = baseTitle;
-    return;
-  }
-  document.title = text;
-  if (blink) {
-    let on = true;
-    titleTimer = window.setInterval(() => {
-      on = !on;
-      document.title = on ? text : baseTitle;
-    }, 1000);
-  }
+  document.title = baseTitle;
 }

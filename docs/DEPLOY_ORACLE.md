@@ -1,7 +1,6 @@
 # Deploying MHTalk on Oracle Cloud (Always Free), step by step
 
 At the end of this guide MHTalk runs on your own Linux server at
-`https://<yourname>.duckdns.org`, with HTTPS, voice/video calls (TURN relay),
 push notifications and automatic restarts. It costs nothing, as long as you stay
 inside the Always Free limits.
 
@@ -66,15 +65,10 @@ Security → Default Security List → Add Ingress Rules*. Use source `0.0.0.0/0
 | TCP | 80 | HTTP (certificate check + redirect) |
 | TCP | 443 | HTTPS / WebSockets |
 | UDP | 443 | HTTP/3 |
-| TCP + UDP | 3478 | TURN (calls) |
-| UDP | 49160-49200 | TURN relay ports |
 
 **B. Ubuntu firewall.** Run these on the server (Step 5 shows how to connect):
 
 ```bash
-sudo iptables -I INPUT 6 -p tcp -m multiport --dports 80,443,3478 -j ACCEPT
-sudo iptables -I INPUT 6 -p udp -m multiport --dports 443,3478 -j ACCEPT
-sudo iptables -I INPUT 6 -p udp --dport 49160:49200 -j ACCEPT
 sudo netfilter-persistent save
 ```
 
@@ -111,13 +105,10 @@ cd mhtalk
 cp deploy/env.prod.example .env.prod
 python3 -c "import secrets; print(secrets.token_urlsafe(50))"   # use for SECRET_KEY
 python3 -c "import secrets; print(secrets.token_urlsafe(24))"   # use for POSTGRES_PASSWORD
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # use for TURN_SECRET
 nano .env.prod
 ```
 
 Fill in your domain everywhere (`DOMAIN`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
-`CORS_ALLOWED_ORIGINS`, `TURN_URLS`) and the generated secrets. Set
-`TURN_EXTERNAL_IP=<public IP>/<private IP>` so calls work through Oracle's NAT
 (the private IP is the first address printed by `hostname -I`). Optional:
 `MHTALK_AI_API_KEY` (free Gemini key), `GIPHY_API_KEY` (free key from
 developers.giphy.com, turns on GIF search) and the push-notification keys
@@ -126,7 +117,7 @@ developers.giphy.com, turns on GIF search) and the push-notification keys
 ## Step 8. Start everything
 
 ```bash
-docker compose -f docker-compose.prod.yml --env-file .env.prod --profile turn up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 docker compose -f docker-compose.prod.yml --env-file .env.prod ps          # all "running"/"healthy"
 docker compose -f docker-compose.prod.yml --env-file .env.prod exec web python manage.py createsuperuser
 ```
@@ -147,7 +138,6 @@ the API docs are off in production (`API_DOCS_ENABLED=True` makes them staff-onl
 
 - `https://<domain>/api/health/` returns `{"status": "ok", ...}`.
 - Register two accounts (phone + laptop) and send messages, photos and voice notes.
-- Make a voice call with one phone on **mobile data** (not Wi-Fi). This proves TURN works.
 - On the phone: browser menu → **Add to Home screen / Install app**.
 
 ## Day-2 operations

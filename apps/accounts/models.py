@@ -85,6 +85,11 @@ class Profile(models.Model):
         help_text="User status or bio.",
     )
 
+    gender = models.CharField(max_length=10, choices=[("", "未设置"), ("male", "男"), ("female", "女")], default="", blank=True)
+    birth_date = models.DateField(null=True, blank=True)
+    show_birth_date = models.BooleanField(default=False)
+    city = models.CharField(max_length=100, default="", blank=True)
+
     last_seen = models.DateTimeField(
         default=timezone.now,
     )

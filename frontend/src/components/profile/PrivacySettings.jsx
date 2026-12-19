@@ -185,7 +185,7 @@ function DeleteAccountView({ onBack }) {
               <p className="delete-account__title">Deleting this account will:</p>
               <ul>
                 <li>Delete your account info and profile photo</li>
-                <li>Delete you from all MHTalk groups</li>
+                <li>删除你的动态、关注和社交互动</li>
                 <li>Delete your status updates, contacts and blocked list</li>
                 <li>Sign you out on every device</li>
               </ul>

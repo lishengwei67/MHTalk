@@ -21,10 +21,6 @@ from apps.chat.routing import (  # noqa: E402
     websocket_urlpatterns as chat_websocket_urlpatterns,
 )
 
-from apps.calls.routing import (  # noqa: E402
-    websocket_urlpatterns as call_websocket_urlpatterns,
-)
-
 
 def _reset_stale_presence():
     """
@@ -49,7 +45,6 @@ _reset_stale_presence()
 
 websocket_urlpatterns = [
     *chat_websocket_urlpatterns,
-    *call_websocket_urlpatterns,
 ]
 
 application = ProtocolTypeRouter(

@@ -1,5 +1,5 @@
 import { errorMessage } from "../api/client";
-import { callApi, chatApi, contactsApi, messageApi, statusApi } from "../api/endpoints";
+import { chatApi, contactsApi, messageApi, statusApi } from "../api/endpoints";
 import { toast } from "../services/toast";
 import { resumeLiveLocations } from "../services/liveLocation";
 import { GIF_PREFIX, newClientId, normalizeRoom, attachmentKind, isGroupEvent, isSystemMessage, myPollVotes } from "../utils/messages";
@@ -140,53 +140,9 @@ export function scheduleStatusReload() {
   statusTimer = window.setTimeout(loadStatus, 300);
 }
 
-let callsPage = 1;
-let olderCallsLoading = false;
-
-export async function loadCalls() {
-  // Signed out (e.g. CallManager cleaning up while logging out): nothing to load.
-  if (!getState().me) return;
-  try {
-    const [history, missed, active] = await Promise.all([callApi.history(1), callApi.missed(), callApi.active().catch(() => [])]);
-    callsPage = 1;
-    dispatch({ type: "calls/set", calls: history.calls, hasMore: history.hasMore });
-    dispatch({ type: "calls/missed", count: Number(missed?.unseen_count || 0) });
-    dispatch({ type: "calls/active", byRoom: Object.fromEntries(active.map((item) => [item.room, item])) });
-  } catch {
-    /* optional */
-  }
-}
-
-/** Call history is paginated: fetch the next (older) page when the list is scrolled to the end. */
-export async function loadOlderCalls() {
-  const state = getState();
-  if (!state.me || !state.callsHasMore || olderCallsLoading) return;
-  olderCallsLoading = true;
-  try {
-    const history = await callApi.history(callsPage + 1);
-    callsPage += 1;
-    dispatch({ type: "calls/append", calls: history.calls, hasMore: history.hasMore });
-  } catch {
-    /* try again on the next scroll */
-  } finally {
-    olderCallsLoading = false;
-  }
-}
-
-export async function acknowledgeMissedCalls() {
-  if (!getState().missedUnseen) return;
-  dispatch({ type: "calls/missed", count: 0 });
-  try {
-    await callApi.acknowledgeMissed();
-  } catch {
-    loadCalls();
-  }
-}
-
 export async function bootstrap() {
   await Promise.allSettled([loadContacts(), loadRooms(), loadBlocked()]);
   loadStatus();
-  loadCalls();
   resumeLiveLocations();
 }
 
@@ -282,7 +238,6 @@ export function applyDeleted(roomId, messageId) {
     voice_note: null,
     reactions: [],
     is_pinned: false,
-    is_starred: false,
     is_edited: false,
   };
   dispatch({ type: "messages/patch", roomId, id: messageId, patch: tombstone });
@@ -641,8 +596,7 @@ export async function toggleStar(roomId, messages, starred) {
   messages.forEach((message) => dispatch({ type: "messages/patch", roomId, id: message.id, patch: { is_starred: starred } }));
   try {
     await Promise.all(messages.map((message) => messageApi.star(message.id, starred)));
-    window.dispatchEvent(new Event("mhtalk:starred-changed"));
-    toast(starred ? (messages.length > 1 ? "Messages starred" : "Message starred") : "Unstarred");
+    toast(starred ? "消息已加星标" : "已取消星标");
   } catch (error) {
     messages.forEach((message) => dispatch({ type: "messages/patch", roomId, id: message.id, patch: { is_starred: !starred } }));
     toast.error(errorMessage(error));
@@ -735,9 +689,6 @@ export async function archiveRooms(roomIds, archived) {
 
 export const pinRoom = (roomId, pinned) =>
   roomToggle(roomId, { isPinned: pinned, pinnedAt: pinned ? new Date().toISOString() : null }, () => chatApi.pin(roomId, pinned), pinned ? "Chat pinned" : "Chat unpinned");
-
-export const favoriteRoom = (roomId, favorite) =>
-  roomToggle(roomId, { isFavorite: favorite }, () => chatApi.favorite(roomId, favorite), favorite ? "Added to Favorites" : "Removed from Favorites");
 
 export async function muteRoom(roomId, duration) {
   const muted = duration !== "off";

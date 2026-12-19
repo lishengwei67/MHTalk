@@ -66,9 +66,7 @@ def send_message_error(user, room):
     if membership is None:
         return NOT_A_PARTICIPANT
     if room.room_type == RoomType.GROUP:
-        if room.send_messages_admins_only and not membership.is_admin:
-            return ONLY_ADMINS_CAN_SEND
-        return None
+        return "群组聊天功能已移除。"
     peer_deleted = (
         Participant.objects.filter(room_id=room.pk, user__is_deleted=True)
         .exclude(user_id=getattr(user, "pk", user))
@@ -129,11 +127,11 @@ def require_room_member(user, room_id):
     from .models import ChatRoom
 
     room_id = _as_id(room_id)
-    if room_id is None or not ChatRoom.objects.filter(pk=room_id, is_active=True).exists():
+    if room_id is None or not ChatRoom.objects.filter(pk=room_id, is_active=True, room_type=RoomType.PRIVATE).exists():
         raise NotFound(ROOM_NOT_FOUND)
     membership = (
         Participant.objects.select_related("room")
-        .filter(room_id=room_id, user_id=getattr(user, "pk", None))
+        .filter(room_id=room_id, user_id=getattr(user, "pk", None), room__room_type=RoomType.PRIVATE)
         .first()
     )
     if membership is None:

@@ -1,27 +1,16 @@
 from django.urls import path
+from django.http import JsonResponse
 
 from .assistant import AssistantAPIView
 from .gifs import GifSearchAPIView, RecentGifsAPIView, RecentStickersAPIView
-from .group_views import (
-    GroupInviteLinkAPIView,
-    GroupPermissionsAPIView,
-    InviteJoinAPIView,
-    InvitePreviewAPIView,
-    ResetGroupInviteLinkAPIView,
-)
-
 from .views import (
-    AddParticipantAPIView,
     ChatRoomDetailAPIView,
     ChatRoomListAPIView,
-    CreateGroupChatAPIView,
     CreatePrivateChatAPIView,
     DeleteMessageAPIView,
-    LeaveGroupAPIView,
     MessageListAPIView,
     MessageInfoAPIView,
     ChatRoomInfoAPIView,
-    RemoveParticipantAPIView,
     SendMessageAPIView,
     UploadMessageAPIView,
     UpdateMessageAPIView,
@@ -43,10 +32,8 @@ from .views import (
     DeleteMessagesForEveryoneAPIView,
     DeleteMessagesForMeAPIView,
     PinChatAPIView,
-    FavoriteChatAPIView,
     MarkRoomReadAPIView,
     MarkAllReadAPIView,
-    ParticipantAdminAPIView,
     RoomSharedMediaAPIView,
     AllSharedMediaAPIView,
     RoomPinnedMessagesAPIView,
@@ -62,6 +49,10 @@ from .feature_views import (
 )
 
 app_name = "chat"
+
+
+def retired_feature(request, **kwargs):
+    return JsonResponse({"detail": "该功能已移除。"}, status=410)
 
 urlpatterns = [
     # ==========================
@@ -87,7 +78,7 @@ urlpatterns = [
     ),
     path(
         "rooms/group/",
-        CreateGroupChatAPIView.as_view(),
+        StarMessageAPIView.as_view(),
         name="group-room-create",
     ),
     path(
@@ -117,7 +108,7 @@ urlpatterns = [
     ),
     path(
         "rooms/favorite/",
-        FavoriteChatAPIView.as_view(),
+        StarredMessagesAPIView.as_view(),
         name="room-favorite",
     ),
     path(
@@ -200,13 +191,13 @@ urlpatterns = [
 
     path(
         "messages/star/",
-        StarMessageAPIView.as_view(),
+        retired_feature,
         name="message-star",
     ),
 
     path(
         "messages/starred/",
-        StarredMessagesAPIView.as_view(),
+        retired_feature,
         name="starred-messages",
     ),
 
@@ -289,17 +280,17 @@ urlpatterns = [
 
     path(
         "rooms/<int:room_id>/participants/",
-        AddParticipantAPIView.as_view(),
+        retired_feature,
         name="participant-add",
     ),
     path(
         "rooms/<int:room_id>/participants/<int:user_id>/",
-        RemoveParticipantAPIView.as_view(),
+        retired_feature,
         name="participant-remove",
     ),
     path(
         "rooms/<int:room_id>/participants/<int:user_id>/admin/",
-        ParticipantAdminAPIView.as_view(),
+        retired_feature,
         name="participant-admin",
     ),
     path(
@@ -309,16 +300,16 @@ urlpatterns = [
     ),
     path(
         "rooms/<int:room_id>/leave/",
-        LeaveGroupAPIView.as_view(),
+        retired_feature,
         name="leave-group",
     ),
 
     # ==========================
     # Group permissions & invite links
     # ==========================
-    path("rooms/<int:pk>/permissions/", GroupPermissionsAPIView.as_view(), name="group-permissions"),
-    path("rooms/<int:pk>/invite-link/", GroupInviteLinkAPIView.as_view(), name="group-invite-link"),
-    path("rooms/<int:pk>/invite-link/reset/", ResetGroupInviteLinkAPIView.as_view(), name="group-invite-link-reset"),
-    path("invite/<str:code>/", InvitePreviewAPIView.as_view(), name="group-invite-preview"),
-    path("invite/<str:code>/join/", InviteJoinAPIView.as_view(), name="group-invite-join"),
+    path("rooms/<int:pk>/permissions/", retired_feature, name="group-permissions"),
+    path("rooms/<int:pk>/invite-link/", retired_feature, name="group-invite-link"),
+    path("rooms/<int:pk>/invite-link/reset/", retired_feature, name="group-invite-link-reset"),
+    path("invite/<str:code>/", retired_feature, name="group-invite-preview"),
+    path("invite/<str:code>/join/", retired_feature, name="group-invite-join"),
 ]

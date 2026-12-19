@@ -1,10 +1,9 @@
 """
 Web Push (VAPID) notifications for people who have no MHTalk tab open.
 
-The chat / call code calls one function per event:
+The chat code calls one function per event:
 
     notify_new_message(message, hidden_user_ids)   # apps.chat.utils.broadcast_message
-    notify_incoming_call(call, recipient_ids)      # apps.calls.views.StartCallAPIView
 
 Both return immediately. After the surrounding transaction commits, the work
 (recipient lookup + HTTP requests to the push services) runs on a small
@@ -43,12 +42,10 @@ logger = logging.getLogger(__name__)
 
 PUSH_TIMEOUT_SECONDS = 5
 MESSAGE_TTL_SECONDS = 24 * 60 * 60
-CALL_TTL_SECONDS = 60
 BODY_LIMIT = 180
 ICON_URL = "/pwa-192.png"
 BADGE_URL = "/pwa-badge-96.png"
 
-CALL_EVENT_PREFIX = "__MHTALK_CALL_EVENT__:"
 STATUS_REACTION_PREFIX = "__MHTALK_STATUS_REACTION__:"
 
 _executor = None
@@ -121,13 +118,6 @@ def notify_new_message(message, hidden_user_ids=()):
     if getattr(message, "is_deleted", False):
         return
     _after_commit(_send_message_pushes, message.pk, tuple(sorted(hidden_user_ids or ())))
-
-
-def notify_incoming_call(call, recipient_ids):
-    """Queue "Incoming voice/video call" pushes (non-blocking)."""
-    recipients = tuple(sorted({int(uid) for uid in recipient_ids if int(uid) != call.caller_id}))
-    if recipients:
-        _after_commit(_send_call_pushes, call.pk, recipients)
 
 
 # ------------------------------------------------------------------ helpers
@@ -280,18 +270,9 @@ def _send_message_pushes(message_id, hidden_user_ids):
         return 0
 
     content = message.content or ""
-    call_id = None
     # What a private-chat push may say: never the message text itself.
     private_body = "New message"
-    if content.startswith(CALL_EVENT_PREFIX):
-        event = _special_payload(content)
-        if event.get("answered_at"):
-            return 0  # finished call: the card is informational, no alert
-        video = str(event.get("call_type", "")).upper() == "VIDEO"
-        text = "📞 Missed video call" if video else "📞 Missed voice call"
-        private_body = text
-        call_id = event.get("call_id")
-    elif content.startswith(STATUS_REACTION_PREFIX):
+    if content.startswith(STATUS_REACTION_PREFIX):
         event = _special_payload(content)
         if event.get("text"):
             text = f"Replied to your status: {event['text']}"
@@ -309,7 +290,6 @@ def _send_message_pushes(message_id, hidden_user_ids):
         text = _message_text(message)
 
     names = _names_for(message.sender, recipient_ids)
-    is_group = room.room_type == RoomType.GROUP
 
     def payload_for(subscription):
         base = {
@@ -321,15 +301,10 @@ def _send_message_pushes(message_id, hidden_user_ids):
             "icon": ICON_URL,
             "badge": BADGE_URL,
         }
-        if call_id:
-            base["call_id"] = call_id
         if not subscription.show_previews:
             # Device asked to hide previews: no names, no text.
             return {**base, "title": "MHTalk", "body": "New message"}
         sender_name = names.get(subscription.user_id) or message.sender.phone_number
-        if is_group:
-            return {**base, "title": room.name or "Group", "body": _truncate(f"{sender_name}: {text}")}
-        # Private chat: who it is from, never what it says.
         return {**base, "title": sender_name, "body": private_body}
 
     def summary_for(subscription, count):
@@ -343,7 +318,7 @@ def _send_message_pushes(message_id, hidden_user_ids):
         }
         if not subscription.show_previews:
             return {**base, "title": "MHTalk", "body": f"{count} new messages"}
-        title = (room.name or "Group") if is_group else (names.get(subscription.user_id) or message.sender.phone_number)
+        title = names.get(subscription.user_id) or message.sender.phone_number
         return {**base, "title": title, "body": f"{count} new messages"}
 
     return _batched_delivery(room.pk, subscriptions, payload_for, summary_for)
@@ -412,45 +387,3 @@ def _later(seconds, func, *args):
     timer = threading.Timer(seconds, job)
     timer.daemon = True
     timer.start()
-
-
-def _send_call_pushes(call_id, recipient_ids):
-    from apps.calls.choices import CallStatus
-    from apps.calls.models import Call
-    from apps.chat.choices import RoomType
-
-    from .models import PushSubscription
-
-    call = Call.objects.select_related("room", "caller__profile").filter(pk=call_id).first()
-    if call is None or call.status not in (CallStatus.RINGING, CallStatus.ONGOING):
-        return 0
-    recipient_ids = _offline_user_ids(list(recipient_ids))
-    if not recipient_ids:
-        return 0
-    subscriptions = list(PushSubscription.objects.filter(user_id__in=recipient_ids))
-    if not subscriptions:
-        return 0
-    names = _names_for(call.caller, recipient_ids)
-    kind = "video" if str(call.call_type).upper() == "VIDEO" else "voice"
-    is_group = bool(getattr(call, "is_group", False)) or call.room.room_type == RoomType.GROUP
-    if is_group:
-        kind = f"group {kind}"
-
-    def payload_for(subscription):
-        base = {
-            "type": "call",
-            "room_id": call.room_id,
-            "call_id": call.pk,
-            "tag": f"call-{call.pk}",
-            "url": f"/?room={call.room_id}",
-            "icon": ICON_URL,
-            "badge": BADGE_URL,
-            "require_interaction": True,
-        }
-        if not subscription.show_previews:
-            return {**base, "title": "MHTalk", "body": f"Incoming {kind} call"}
-        caller = names.get(subscription.user_id) or call.caller.phone_number
-        title = (call.room.name or "Group") if is_group else caller
-        return {**base, "title": title, "body": f"Incoming {kind} call from {caller}"}
-
-    return _deliver(subscriptions, payload_for, CALL_TTL_SECONDS, urgency="high")

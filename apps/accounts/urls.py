@@ -1,4 +1,5 @@
 from django.urls import path
+from django.http import JsonResponse
 
 from .auth_cookies import CookieTokenRefreshView
 from .views import (
@@ -9,13 +10,15 @@ from .views import (
     UpdateProfileAPIView,
     ContactListCreateAPIView,
     ContactDetailAPIView,
-    UserLookupAPIView,
-    UserCommonGroupsAPIView,
     PrivacySettingsAPIView,
     DeleteAccountAPIView,
 )
 
 app_name = "accounts"
+
+
+def retired_feature(request, **kwargs):
+    return JsonResponse({"detail": "请通过昵称查找并关注用户。"}, status=410)
 
 
 urlpatterns = [
@@ -27,8 +30,8 @@ urlpatterns = [
     path("profile/update/", UpdateProfileAPIView.as_view(), name="update-profile"),
     path("contacts/", ContactListCreateAPIView.as_view(), name="contact-list-create"),
     path("contacts/<int:pk>/", ContactDetailAPIView.as_view(), name="contact-detail"),
-    path("users/lookup/", UserLookupAPIView.as_view(), name="user-lookup"),
+    path("users/lookup/", retired_feature, name="user-lookup"),
     path("privacy/", PrivacySettingsAPIView.as_view(), name="privacy-settings"),
     path("delete/", DeleteAccountAPIView.as_view(), name="delete-account"),
-    path("users/<int:pk>/common-groups/", UserCommonGroupsAPIView.as_view(), name="user-common-groups"),
+    path("users/<int:pk>/common-groups/", retired_feature, name="user-common-groups"),
 ]

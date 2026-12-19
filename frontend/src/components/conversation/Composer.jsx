@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { Eye, Image as ImageIcon, Keyboard, Mic, Pencil, Plus, Send, Smile, X } from "lucide-react";
 import { chatApi } from "../../api/endpoints";
 import { realtime } from "../../services/realtime";
-import { getNotificationPrefs } from "../../services/notify";
 import { toast } from "../../services/toast";
 import { editMessage, sendGif, sendSticker, sendText, sendVoice } from "../../store/actions";
 import { useStore } from "../../store/store";
@@ -251,8 +250,7 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
         return;
       }
     }
-    const enterSends = getNotificationPrefs().enterToSend;
-    if (event.key === "Enter" && !event.shiftKey && (enterSends || event.ctrlKey) && !event.nativeEvent.isComposing) {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
       event.preventDefault();
       submit();
     }

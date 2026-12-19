@@ -8,34 +8,28 @@ import {
   BellOff,
   CheckSquare,
   Eraser,
-  Heart,
-  HeartOff,
   Info,
-  LogOut,
   MoreVertical,
-  Phone,
   Pin,
   PinOff,
   Search,
   Star,
   Timer,
   Trash2,
-  Video,
   XCircle,
 } from "lucide-react";
 import { useTicker } from "../../hooks";
-import { archiveRoom, favoriteRoom, muteRoom, pinRoom } from "../../store/actions";
+import { archiveRoom, muteRoom, pinRoom } from "../../store/actions";
 import { useStore } from "../../store/store";
 import { lastSeenLabel } from "../../utils/format";
 import { contactsByUser, disappearingLabel, displayUserName } from "../../utils/messages";
 import { Avatar, IconButton, MenuButton } from "../common/ui";
 import { ringFor, useStatusGroup } from "../status/statusRing";
 import { openUserStatus } from "../status/profileOverlay";
-import { requestJoinCall } from "../calls/groupCall";
-import { askBlock, askClearChat, askDeleteChat, askExitGroup, askMute } from "../chat-list/roomMenu";
+import { askBlock, askClearChat, askDeleteChat, askMute } from "../chat-list/roomMenu";
 import { typingLabel } from "../chat-list/useChatList";
 
-function ConversationHeader({ room, title, onOpenInfo, onSearch, onSelect, onClose, onCall, onStarred, compact }) {
+function ConversationHeader({ room, title, onOpenInfo, onSearch, onSelect, onClose, onStarred, compact }) {
   useTicker(60000);
   const me = useStore((state) => state.me);
   const contacts = useStore((state) => state.contacts);
@@ -44,12 +38,7 @@ function ConversationHeader({ room, title, onOpenInfo, onSearch, onSelect, onClo
   const blocked = useStore((state) => (room.otherUser ? state.blocked.includes(Number(room.otherUser.id)) : false));
   const contactMap = useMemo(() => contactsByUser(contacts), [contacts]);
   const isMember = !room.isGroup || room.participants.some((p) => Number(p.user?.id) === Number(me.id));
-  // A group call is going on that I'm not in: "Join" replaces the call buttons.
-  const groupCallActive = useStore((state) => {
-    const active = room.isGroup ? state.activeCalls?.[room.id] : null;
-    return Boolean(active && Number(active.id) !== Number(state.currentCallId));
-  });
-  const canCall = room.isGroup ? isMember : Boolean(room.otherUser) && !room.otherUser.is_deleted && !blocked;
+
 
   let subtitle = typingLabel(room, typing, contactMap, me);
   let subtitleClass = subtitle ? "is-typing" : "";
@@ -71,10 +60,10 @@ function ConversationHeader({ room, title, onOpenInfo, onSearch, onSelect, onClo
   if (!subtitleClass && subtitle === "online") subtitleClass = "is-online";
 
   const menu = [
-    { label: room.isGroup ? "Group info" : "Contact info", icon: Info, onClick: onOpenInfo },
+    { label: "个人主页", icon: Info, onClick: onOpenInfo },
     { label: "Search", icon: Search, onClick: onSearch },
     { label: "Select messages", icon: CheckSquare, onClick: onSelect },
-    { label: "Starred messages", icon: Star, onClick: onStarred },
+    { label: "加星标的消息", icon: Star, onClick: onStarred },
     isMember
       ? {
           label: "Disappearing messages",
@@ -86,9 +75,6 @@ function ConversationHeader({ room, title, onOpenInfo, onSearch, onSelect, onClo
     room.isMuted
       ? { label: "Unmute notifications", icon: Bell, onClick: () => muteRoom(room.id, "off") }
       : { label: "Mute notifications", icon: BellOff, onClick: () => askMute(room) },
-    room.isFavorite
-      ? { label: "Remove from favorites", icon: HeartOff, onClick: () => favoriteRoom(room.id, false) }
-      : { label: "Add to favorites", icon: Heart, onClick: () => favoriteRoom(room.id, true) },
     !room.isArchived && (room.isPinned ? { label: "Unpin chat", icon: PinOff, onClick: () => pinRoom(room.id, false) } : { label: "Pin chat", icon: Pin, onClick: () => pinRoom(room.id, true) }),
     room.isArchived
       ? { label: "Unarchive chat", icon: ArchiveRestore, onClick: () => archiveRoom(room.id, false) }
@@ -97,7 +83,6 @@ function ConversationHeader({ room, title, onOpenInfo, onSearch, onSelect, onClo
     { divider: true },
     !room.isGroup ? { label: blocked ? "Unblock" : "Block", icon: Ban, onClick: () => askBlock(room, title, blocked) } : null,
     { label: "Clear chat", icon: Eraser, danger: true, onClick: () => askClearChat(room) },
-    room.isGroup && isMember ? { label: "Exit group", icon: LogOut, danger: true, onClick: () => askExitGroup(room) } : null,
     { label: "Delete chat", icon: Trash2, danger: true, onClick: () => askDeleteChat(room, title) },
   ].filter(Boolean);
 
@@ -129,20 +114,6 @@ function ConversationHeader({ room, title, onOpenInfo, onSearch, onSelect, onClo
         </span>
       </button>
       <div className="conv-header__actions">
-        {canCall && groupCallActive ? (
-          <button type="button" className="gcall-join" onClick={() => requestJoinCall(room.id)} aria-label="Join call">
-            Join
-          </button>
-        ) : canCall ? (
-          <div className="call-buttons">
-            <button type="button" className="call-buttons__btn" onClick={() => onCall("video")} aria-label="Video call" data-tooltip="Video call">
-              <Video size={20} />
-            </button>
-            <button type="button" className="call-buttons__btn" onClick={() => onCall("audio")} aria-label="Voice call" data-tooltip="Voice call">
-              <Phone size={19} />
-            </button>
-          </div>
-        ) : null}
         <IconButton icon={Search} label="Search" onClick={onSearch} />
         <MenuButton icon={MoreVertical} label="Menu" items={menu} />
       </div>

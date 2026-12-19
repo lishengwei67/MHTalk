@@ -74,4 +74,3 @@ LOGGING["loggers"]["mhtalk.access"] = {"level": "WARNING"}  # noqa: F405
 MHTALK_PUSH_BATCH_SECONDS = 0
 
 # No network probes of TURN hosts in tests (TurnFallbackTests turns it on).
-MHTALK_TURN_PROBE = False

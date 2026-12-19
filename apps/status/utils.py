@@ -3,9 +3,17 @@
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 
-from apps.accounts.models import Contact
+from apps.social.models import Follow
 from apps.chat.choices import RoomType
 from apps.chat.models import Participant
+
+
+def saved_contact_ids(user_id):
+    return set(Follow.objects.filter(follower_id=user_id).values_list("following_id", flat=True))
+
+
+def saved_by_ids(user_id):
+    return set(Follow.objects.filter(following_id=user_id).values_list("follower_id", flat=True))
 
 
 def status_contact_ids(user):
@@ -13,9 +21,7 @@ def status_contact_ids(user):
     People ``user`` treats as contacts for status purposes: saved contacts
     plus everyone they already have a private conversation with.
     """
-    ids = set(
-        Contact.objects.filter(owner=user).values_list("contact_user_id", flat=True)
-    )
+    ids = saved_contact_ids(user.pk)
     ids.update(
         Participant.objects.filter(
             room__room_type=RoomType.PRIVATE,
@@ -42,9 +48,7 @@ def status_audience_ids(owner):
     who gets a "refresh your status list" nudge.
     """
     ids = status_contact_ids(owner)
-    ids.update(
-        Contact.objects.filter(contact_user=owner).values_list("owner_id", flat=True)
-    )
+    ids.update(saved_by_ids(owner.pk))
     ids.discard(owner.pk)
     return ids - _blocked(owner.pk)
 

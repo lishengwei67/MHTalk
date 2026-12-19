@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { jumpToMessage } from "../../services/jump";
-import { Archive, CheckCheck, CheckSquare, Images, LogOut, MessageSquareDashed, MoreVertical, Sparkles, Star, Users, UserPlus, X } from "lucide-react";
-import { messageApi } from "../../api/endpoints";
+import { Archive, CheckCheck, CheckSquare, Images, LogOut, MessageSquareDashed, MoreVertical, Sparkles, Star, X } from "lucide-react";
+import { messageApi, socialApi } from "../../api/endpoints";
 import { useDebouncedValue } from "../../hooks";
-import { archiveRooms, deleteChat, markAllRead, markRoomRead, openChatWith } from "../../store/actions";
+import { archiveRooms, deleteChat, markAllRead, markRoomRead } from "../../store/actions";
 import { useStore } from "../../store/store";
 import { listTime } from "../../utils/format";
 import { contactsByUser, displayUserName, roomTitle } from "../../utils/messages";
-import { formatPhone, phoneDigits } from "../../utils/phone";
-import { Avatar, EmptyState, IconButton, MenuButton, PanelHeader, SearchInput, Spinner } from "../common/ui";
+import { EmptyState, IconButton, MenuButton, PanelHeader, SearchInput, Spinner } from "../common/ui";
 import { NewChatIcon } from "../common/Icons";
 import { confirmAction } from "../common/dialogs";
 import { useApp } from "../layout/AppContext";
@@ -18,12 +17,12 @@ import { assistantRowIndex } from "./assistantRow";
 import { useAssistant } from "../assistant/assistantStore";
 import { useChatList } from "./useChatList";
 import { askDeleteChat } from "./roomMenu";
+import NotificationList from "../social/NotificationList";
 
 const FILTERS = [
   { id: "all", label: "All" },
   { id: "unread", label: "Unread" },
-  { id: "favorites", label: "Favorites" },
-  { id: "groups", label: "Groups" },
+  { id: "notifications", label: "通知" },
 ];
 
 function highlight(text, query) {
@@ -45,6 +44,15 @@ export default function ChatListPanel() {
   const app = useApp();
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [socialUnread, setSocialUnread] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => socialApi.notifications().then((data) => { if (active) setSocialUnread(data.unread); }).catch(() => {});
+    refresh();
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener("mhtalk:social-updated", refresh);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("mhtalk:social-updated", refresh); };
+  }, []);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState([]);
   const debounced = useDebouncedValue(query, 300);
@@ -54,11 +62,11 @@ export default function ChatListPanel() {
   const activeRoomId = useStore((state) => state.activeRoomId);
   const connection = useStore((state) => state.connection);
   const archivedSummary = useStore((state) => {
-    const archived = Object.values(state.rooms).filter((room) => room.isArchived);
+    const archived = Object.values(state.rooms).filter((room) => room.isArchived && !room.isGroup);
     // Number of archived chats with unread messages (not the total message count).
     return { total: archived.length, unreadChats: archived.filter((room) => room.unread > 0 && room.id !== state.activeRoomId).length };
   });
-  const unreadCount = useStore((state) => Object.values(state.rooms).filter((room) => !room.isArchived && room.unread > 0).length);
+  const unreadCount = useStore((state) => Object.values(state.rooms).filter((room) => !room.isArchived && !room.isGroup && room.unread > 0).length);
   const contacts = useStore((state) => state.contacts);
   const rooms = useStore((state) => state.rooms);
 
@@ -78,21 +86,6 @@ export default function ChatListPanel() {
   }, [term]);
   const messageHits = term.length >= 2 && hitResult.term === term ? hitResult.hits : [];
   const searching = term.length >= 2 && hitResult.term !== term;
-
-  // Saved contacts without a chat that match the search.
-  const contactHits = useMemo(() => {
-    const term = debounced.trim().toLowerCase();
-    if (!term) return [];
-    const digits = phoneDigits(term);
-    const withChat = new Set(Object.values(rooms).filter((room) => !room.isGroup && room.lastMessage).map((room) => Number(room.otherUser?.id)));
-    return contacts.filter((contact) => {
-      if (withChat.has(Number(contact.contact_user?.id))) return false;
-      return (
-        String(contact.name || "").toLowerCase().includes(term) ||
-        (digits.length >= 3 && phoneDigits(contact.contact_user?.phone_number).includes(digits))
-      );
-    });
-  }, [debounced, contacts, rooms]);
 
   const toggleSelect = useCallback((roomId) => {
     setSelected((current) => (current.includes(roomId) ? current.filter((id) => id !== roomId) : [...current, roomId]));
@@ -117,16 +110,14 @@ export default function ChatListPanel() {
   ) : null;
 
   const menuItems = [
-    { label: "New group", icon: Users, onClick: () => app.pushPanel("newGroup") },
     ...(app.compact
       ? [
           { label: "Media from all chats", icon: Images, onClick: () => app.openMedia() },
           { label: "MHTalk AI", icon: Sparkles, onClick: () => app.setSection("ai") },
         ]
       : []),
-    { label: "New contact", icon: UserPlus, onClick: () => app.pushPanel("newContact") },
-    { label: "Starred messages", icon: Star, onClick: () => app.pushPanel("starred") },
     { label: "Select chats", icon: CheckSquare, onClick: () => startSelect() },
+    { label: "加星标的消息", icon: Star, onClick: () => app.pushPanel("starred") },
     { label: "Mark all as read", icon: CheckCheck, onClick: markAllRead, disabled: !unreadCount },
     { divider: true },
     {
@@ -204,7 +195,7 @@ export default function ChatListPanel() {
         </div>
       ) : null}
 
-      <SearchInput value={query} onChange={setQuery} placeholder="Search or start a new chat" loading={searching} />
+      {filter !== "notifications" && <SearchInput value={query} onChange={setQuery} placeholder="Search or start a new chat" loading={searching} />}
 
       {!searchingActive ? (
         <div className="chips" role="tablist" aria-label="Chat filters">
@@ -215,16 +206,18 @@ export default function ChatListPanel() {
               role="tab"
               aria-selected={filter === item.id}
               className={`chip ${filter === item.id ? "is-active" : ""}`}
-              onClick={() => setFilter(item.id)}
+              onClick={() => { setFilter(item.id); if (item.id === "notifications") { setQuery(""); app.closeRoom(); } }}
             >
               {item.label}
               {item.id === "unread" && unreadCount ? <span className="chip__count">{unreadCount}</span> : null}
+              {item.id === "notifications" && socialUnread > 0 ? <span className="chip__count">{socialUnread}</span> : null}
             </button>
           ))}
         </div>
       ) : null}
 
       <div className="panel__scroll">
+        {filter === "notifications" ? <NotificationList onUnread={setSocialUnread} /> : <>
         {!searchingActive && filter === "all" && archivedSummary.total > 0 ? (
           <button type="button" className="archived-row" onClick={() => app.pushPanel("archived")}>
             <span className="archived-row__icon">
@@ -265,39 +258,13 @@ export default function ChatListPanel() {
           {aiIndex >= rows.length ? aiRow : null}
         </div>
 
-        {searchingActive && contactHits.length ? (
-          <>
-            <div className="section-label">Contacts</div>
-            <div className="list-pad">
-              {contactHits.map((contact) => (
-                <button
-                  key={contact.id}
-                  type="button"
-                  className="row"
-                  onClick={async () => {
-                    const roomId = await openChatWith(contact.contact_user);
-                    app.openRoom(roomId);
-                    setQuery("");
-                  }}
-                >
-                  <Avatar src={contact.contact_user?.profile?.profile_picture} name={contact.name} />
-                  <span className="row__body">
-                    <span className="row__title">{highlight(contact.name, debounced)}</span>
-                    <span className="row__subtitle">{formatPhone(contact.contact_user?.phone_number)}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </>
-        ) : null}
-
         {searchingActive && messageHits.length ? (
           <>
             <div className="section-label">Messages</div>
             <div className="list-pad">
               {messageHits.map((hit) => {
                 const room = rooms[hit.room_id];
-                if (!room) return null;
+                if (!room || room.isGroup) return null;
                 const sender = room.participants.find((p) => Number(p.user?.id) === Number(hit.sender_id))?.user;
                 return (
                   <button
@@ -326,26 +293,21 @@ export default function ChatListPanel() {
           </>
         ) : null}
 
-        {roomsLoaded && !rows.length && !contactHits.length && !messageHits.length ? (
+        {roomsLoaded && !rows.length && !messageHits.length ? (
           searchingActive ? (
             <EmptyState title="No results" text={`No chats, contacts or messages found for "${debounced}".`} />
           ) : filter === "unread" ? (
             <EmptyState title="No unread chats" text="You're all caught up." />
-          ) : filter === "favorites" ? (
-            <EmptyState title="No favorites yet" text="Add chats to Favorites from the chat menu to find them quickly." />
-          ) : filter === "groups" ? (
-            <EmptyState title="No groups yet" text="Create a group to chat with several people at once.">
-              <button type="button" className="btn btn--primary" onClick={() => app.pushPanel("newGroup")}>New group</button>
-            </EmptyState>
           ) : (
             <EmptyState title="No chats yet" text="Start a conversation with one of your contacts.">
               <button type="button" className="btn btn--primary" onClick={() => app.pushPanel("newChat")}>Start a chat</button>
             </EmptyState>
           )
         ) : null}
+        </>}
       </div>
 
-      {app.compact && !selectMode ? (
+      {app.compact && !selectMode && filter !== "notifications" ? (
         <div className="fab-stack">
           <button type="button" className="fab-pill" onClick={() => app.setSection("ai")} aria-label="Ask MHTalk AI">
             <span className="fab-pill__icon"><Sparkles size={16} strokeWidth={2.2} /></span>

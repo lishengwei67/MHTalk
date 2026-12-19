@@ -1,13 +1,12 @@
 import { memo, useRef, useState } from "react";
-import { BellOff, Ban, ChevronDown, FileText, Image, Mic, Phone, PhoneMissed, Pin, Video, Headphones, Sticker, Timer } from "lucide-react";
+import { BellOff, Ban, ChevronDown, FileText, Image, Mic, Pin, Video, Headphones, Sticker, Timer } from "lucide-react";
 import { listTime } from "../../utils/format";
-import { callSummary, messageKind, parseSpecial, previewText } from "../../utils/messages";
-import { useStore } from "../../store/store";
+import { messageKind, previewText } from "../../utils/messages";
 import { Avatar, Checkbox, Menu } from "../common/ui";
 import { ringFor, useStatusGroup } from "../status/statusRing";
-import { openProfilePeek, openUserStatus } from "../status/profileOverlay";
-import { requestJoinCall } from "../calls/groupCall";
+import { openUserStatus } from "../status/profileOverlay";
 import { buildRoomMenu } from "./roomMenu";
+import { useApp } from "../layout/AppContext";
 import { ClockIcon, DoubleTick, SingleTick } from "../common/Icons";
 
 const KIND_ICON = {
@@ -47,15 +46,8 @@ function Preview({ room, me, senderName, typingText, preview, reacted }) {
     // System message: the actor is the sender, no ticks / "Name:" prefix.
     return <span className="chat-item__text" data-i18n-skip="true">{previewText(message, me?.id, () => senderName)}</span>;
   }
-  if (kind === "call") {
-    const summary = callSummary(parseSpecial(message.content), me?.id);
-    const Icon = summary.missed ? PhoneMissed : summary.video ? Video : Phone;
-    return (
-      <span className={`chat-item__call ${summary.missed ? "is-missed" : ""}`}>
-        <Icon size={15} /> {summary.label}
-      </span>
-    );
-  }
+  if (kind === "call") return <span className="chat-item__text">历史通话记录</span>;
+
   const text = preview || previewText(message, me?.id);
   if (kind === "system") {
     return (
@@ -90,10 +82,9 @@ function ChatListItem({
   onToggleSelect,
   onStartSelect,
 }) {
+  const app = useApp();
   const [menuAnchor, setMenuAnchor] = useState(null);
   // An ongoing group call replaces the preview: "Ongoing voice call · Join".
-  const activeCallType = useStore((state) => (room.isGroup ? state.activeCalls?.[room.id]?.call_type || null : null));
-  const inThatCall = useStore((state) => Boolean(room.isGroup && state.currentCallId && Number(state.activeCalls?.[room.id]?.id) === Number(state.currentCallId)));
   const unread = room.unread > 0;
   const photo = room.isGroup ? room.groupPhoto : room.otherUser?.profile?.profile_picture;
   const statusGroup = useStatusGroup(room.isGroup ? null : room.otherUser?.id);
@@ -131,7 +122,7 @@ function ChatListItem({
           if (selectMode) return;
           // WhatsApp: tapping the picture opens their status (ring) or the profile pop-up.
           event.stopPropagation();
-          if (!(ringFor(statusGroup) && openUserStatus(room.otherUser?.id))) openProfilePeek(room, title, photo);
+          if (!(ringFor(statusGroup) && openUserStatus(room.otherUser?.id))) app.openSocialProfile(room.otherUser?.id);
         }}
       >
         <Avatar src={photo} name={title} group={room.isGroup} size={49} ring={ringFor(statusGroup)} />
@@ -148,29 +139,9 @@ function ChatListItem({
         </div>
         <div className="chat-item__bottom">
           <span className="chat-item__preview">
-            {activeCallType && !typingText ? (
-              <span className="chat-item__ongoing">
-                {activeCallType === "VIDEO" ? <Video size={15} /> : <Phone size={15} />}
-                <span>Ongoing {activeCallType === "VIDEO" ? "video" : "voice"} call</span>
-              </span>
-            ) : (
-              <Preview room={room} me={me} senderName={senderName} typingText={typingText} preview={preview} reacted={reacted} />
-            )}
+            <Preview room={room} me={me} senderName={senderName} typingText={typingText} preview={preview} reacted={reacted} />
           </span>
           <span className="chat-item__meta">
-            {activeCallType && !inThatCall && !selectMode ? (
-              <button
-                type="button"
-                className="gcall-join gcall-join--sm"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  requestJoinCall(room.id);
-                }}
-                aria-label="Join call"
-              >
-                Join
-              </button>
-            ) : null}
             {room.isMuted ? <BellOff size={16} className="chat-item__icon" aria-label="Muted" /> : null}
             {room.isPinned ? <Pin size={16} className="chat-item__icon" aria-label="Pinned" /> : null}
             {room.unreadMention ? <span className="badge badge--mention" aria-label="You were mentioned">@</span> : null}

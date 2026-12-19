@@ -49,7 +49,7 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.chat",
     "apps.status",
-    "apps.calls",
+    "apps.social",
     "apps.notifications",
 
     "drf_spectacular",
@@ -303,30 +303,6 @@ CSRF_TRUSTED_ORIGINS = config(
     default="",
     cast=lambda v: [origin.strip() for origin in v.split(",") if origin.strip()],
 )
-
-# Voice/video calls. Public STUN always; TURN relays calls for users behind
-# strict networks. Either a coturn shared secret (short-lived credentials are
-# generated per user) or a fixed username/password from a TURN provider.
-MHTALK_TURN_URLS = config(
-    "TURN_URLS",
-    default="",
-    cast=lambda v: [url.strip() for url in v.split(",") if url.strip()],
-)
-MHTALK_TURN_SECRET = config("TURN_SECRET", default="")
-MHTALK_TURN_USERNAME = config("TURN_USERNAME", default="")
-MHTALK_TURN_PASSWORD = config("TURN_PASSWORD", default="")
-# TURN credentials expire after this many seconds (time-limited HMAC).
-MHTALK_TURN_TTL_SECONDS = config("TURN_TTL_SECONDS", default=21600, cast=int)
-# Second TURN service used when ours is down (e.g. Metered / Cloudflare free tier).
-MHTALK_TURN_FALLBACK_URLS = config(
-    "TURN_FALLBACK_URLS",
-    default="",
-    cast=lambda v: [url.strip() for url in v.split(",") if url.strip()],
-)
-MHTALK_TURN_FALLBACK_USERNAME = config("TURN_FALLBACK_USERNAME", default="")
-# Check that our TURN server answers before offering it (cached 60 s).
-MHTALK_TURN_PROBE = config("TURN_PROBE", default=True, cast=bool)
-MHTALK_TURN_FALLBACK_PASSWORD = config("TURN_FALLBACK_PASSWORD", default="")
 
 # Structured logs with a request ID (config/observability.py).
 # LOG_FORMAT=json in production (one JSON object per line), plain locally.

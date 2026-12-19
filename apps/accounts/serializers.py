@@ -38,6 +38,13 @@ class ProfileSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("About must be 139 characters or fewer.")
         return value
 
+    def validate_birth_date(self, value):
+        from django.utils import timezone
+
+        if value and value > timezone.localdate():
+            raise serializers.ValidationError("出生日期不能晚于今天。")
+        return value
+
     def validate_profile_picture(self, value):
         if value is None:
             return value
@@ -58,6 +65,10 @@ class ProfileSerializer(serializers.ModelSerializer):
             "display_name",
             "profile_picture",
             "about",
+            "gender",
+            "birth_date",
+            "show_birth_date",
+            "city",
             "is_online",
             "last_seen",
         )

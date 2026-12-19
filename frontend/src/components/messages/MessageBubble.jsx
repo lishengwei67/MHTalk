@@ -1,9 +1,9 @@
 import { memo, useRef, useState } from "react";
-import { Ban, ChevronDown, Download, FileText, Forward, Image as ImageIcon, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Pin, Play, Reply, RotateCw, Smile, Star, Video, Video as VideoIcon } from "lucide-react";
+import { Ban, ChevronDown, Download, FileText, Forward, Image as ImageIcon, Pin, Play, Reply, RotateCw, Smile, Star, Video, Video as VideoIcon } from "lucide-react";
 import { mediaUrl } from "../../api/client";
 import { emojiOnly as detectEmojiOnly } from "../../utils/emoji";
 import { clockTime, duration as formatDuration, fileSize } from "../../utils/format";
-import { attachmentKind, callSummary, messageKind, parseSpecial, previewText, URL_PATTERN } from "../../utils/messages";
+import { attachmentKind, messageKind, parseSpecial, previewText, URL_PATTERN } from "../../utils/messages";
 import { BubbleTail } from "../common/Icons";
 import { Checkbox } from "../common/ui";
 import { Ticks } from "../chat-list/ChatListItem";
@@ -80,8 +80,8 @@ export function RichText({ text, query, mentions, onMention }) {
 function metaWidth(message, isOwn) {
   let width = 58; // time
   if (isOwn && !message.is_deleted) width += 20;
-  if (message.is_edited && !message.is_deleted) width += 42;
   if (message.is_starred) width += 14;
+  if (message.is_edited && !message.is_deleted) width += 42;
   if (message.is_pinned) width += 14;
   return width;
 }
@@ -273,21 +273,8 @@ function DocumentContent({ attachment, pending, progress }) {
   );
 }
 
-function CallCard({ event, myId, onCall }) {
-  const summary = callSummary(event, myId);
-  const Icon = summary.missed ? PhoneMissed : summary.outgoing ? PhoneOutgoing : PhoneIncoming;
-  return (
-    <button type="button" className={`call-card ${summary.missed ? "is-missed" : ""}`} onClick={(e) => { e.stopPropagation(); onCall(summary.video ? "video" : "audio"); }}>
-      <span className="call-card__icon">{summary.video ? <Video size={20} /> : <Icon size={20} />}</span>
-      <span className="call-card__body">
-        <span className="call-card__title">{summary.label}</span>
-        <span className="call-card__sub">
-          {summary.answered ? formatDuration(event.duration) : summary.missed ? (summary.group ? "Tap to call the group" : "Tap to call back") : "Tap to call again"}
-        </span>
-      </span>
-      {summary.video ? <Video size={16} className="call-card__again" /> : <Phone size={16} className="call-card__again" />}
-    </button>
-  );
+function CallCard() {
+  return <div className="call-card"><span className="call-card__title">历史通话记录</span></div>;
 }
 
 const LONG_TEXT = 700;
@@ -540,7 +527,7 @@ function MessageBubble({
       body = <DocumentContent attachment={first} pending={pending} progress={message._progress} />;
       break;
     case "call":
-      body = <CallCard event={special} myId={myId} onCall={(type) => onAction("call", message, { type })} />;
+      body = <CallCard />;
       break;
     case "status_reaction":
       body = (

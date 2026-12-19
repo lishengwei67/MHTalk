@@ -9,11 +9,11 @@ import { DefaultAvatarIcon } from "./Icons";
 
 /* ---------------------------------------------------------------- Avatar */
 export const Avatar = memo(function Avatar({ src, name, size = 49, group = false, ring, onClick, className = "" }) {
-  const [failed, setFailed] = useState(false);
-  const url = !failed && src ? mediaUrl(src) : "";
+  const [failedSrc, setFailedSrc] = useState(null);
+  const url = src && failedSrc !== src ? mediaUrl(src) : "";
   const style = { width: size, height: size, minWidth: size };
   const content = url ? (
-    <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
+    <img src={url} alt="" loading="lazy" onError={() => setFailedSrc(src)} />
   ) : name && !group && /[a-z]/i.test(initials(name)) ? (
     <span className="avatar__initials" style={{ fontSize: Math.max(12, size * 0.38) }}>{initials(name)}</span>
   ) : (

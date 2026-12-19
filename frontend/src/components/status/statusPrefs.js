@@ -8,13 +8,13 @@ const key = (userId) => `mhtalk_status_privacy_${userId}`;
 export function getStatusPrivacy(userId) {
   try {
     const value = JSON.parse(localStorage.getItem(key(userId)) || "null");
-    if (value && ["CONTACTS", "CONTACTS_EXCEPT", "ONLY_SHARE_WITH", "EVERYONE"].includes(value.visibility)) {
+    if (value && ["EVERYONE", "MUTUALS"].includes(value.visibility)) {
       return { visibility: value.visibility, users: Array.isArray(value.users) ? value.users.map(Number) : [] };
     }
   } catch {
     /* ignore */
   }
-  return { visibility: "CONTACTS", users: [] };
+  return { visibility: "EVERYONE", users: [] };
 }
 
 export function setStatusPrivacy(userId, value) {
