@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, Camera, FileText, Headphones, Image as ImageIcon, MapPin, Mic, ClipboardPaste, Keyboard, Paperclip, Pencil, Send, Smile, UserRound, X } from "lucide-react";
+import { Eye, Image as ImageIcon, Keyboard, Mic, Pencil, Plus, Send, Smile, X } from "lucide-react";
 import { chatApi } from "../../api/endpoints";
 import { realtime } from "../../services/realtime";
 import { getNotificationPrefs } from "../../services/notify";
 import { toast } from "../../services/toast";
-import { editMessage, sendGif, sendLocation, sendPoll, sendSticker, sendText, sendVoice } from "../../store/actions";
+import { editMessage, sendGif, sendSticker, sendText, sendVoice } from "../../store/actions";
 import { useStore } from "../../store/store";
 import { previewText, attachmentKind, profileName, URL_PATTERN } from "../../utils/messages";
 import { openFilePicker } from "../../utils/files";
@@ -12,13 +12,9 @@ import { formatPhone, phoneDigits } from "../../utils/phone";
 import { Avatar, Menu } from "../common/ui";
 import { useMediaQuery } from "../../hooks";
 import AttachSheet from "./AttachSheet";
-import { readClipboardFiles } from "../../utils/clipboard";
-import { startLiveLocation } from "../../services/liveLocation";
 import { LinkPreviewCard } from "../messages/FeatureCards";
 import EmojiPicker from "./EmojiPicker";
-import { LocationDialog, PollComposerDialog } from "./FeatureDialogs";
 import VoiceRecorder from "./VoiceRecorder";
-import ShareContactDialog from "./ShareContactDialog";
 import RichInput from "./RichInput";
 
 const FIRST_URL = new RegExp(URL_PATTERN.source, "i");
@@ -40,7 +36,7 @@ const MAX_FILES = 30;
  * Message composer: auto-growing input, emoji picker, attachment menu,
  * voice recorder, reply/edit bars and debounced typing notifications.
  */
-export default function Composer({ room, replyTo, editing, onClearReply, onClearEdit, onPickFiles, onOpenCamera, nameOf, blocked, disabledReason }) {
+export default function Composer({ room, replyTo, editing, onClearReply, onClearEdit, onPickFiles, nameOf, blocked, disabledReason }) {
   const [text, setText] = useState(() => drafts.get(room.id) || "");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const caretRef = useRef(null);
@@ -51,9 +47,6 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
   const [gesture, setGesture] = useState({ dx: 0, dy: 0, locked: false });
   const recorderControl = useRef(null);
   const holdCleanup = useRef(null);
-  const [shareContact, setShareContact] = useState(false);
-  const [pollOpen, setPollOpen] = useState(false);
-  const [locationOpen, setLocationOpen] = useState(false);
   const [mention, setMention] = useState(null); // { start, end, query }
   const [mentionIndex, setMentionIndex] = useState(0);
   const pickedRef = useRef([]); // [{ id, label, phone }] chosen from the picker
@@ -64,7 +57,7 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
   const emojiBtnRef = useRef(null);
   const typingRef = useRef({ active: false, timer: null });
   const inputId = useId();
-  const fileIds = { media: `${inputId}-media`, doc: `${inputId}-doc`, audio: `${inputId}-audio` };
+  const fileIds = { media: `${inputId}-media`, viewOnce: `${inputId}-view-once` };
   const me = useStore((state) => state.me);
 
   // ---- @mentions (groups only) ------------------------------------------
@@ -384,22 +377,9 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
     return <div className="composer composer--disabled">{disabledReason || "You blocked this contact. Unblock to send a message."}</div>;
   }
 
-  async function pasteFromClipboard() {
-    const result = await readClipboardFiles();
-    if (result.files.length) onPickFiles(result.files.slice(0, MAX_FILES), "media");
-    else if (result.text) insertEmoji(result.text);
-    else toast(result.error || "Clipboard is empty. Long-press the message box and choose Paste for text.");
-  }
-
   const attachItems = [
-    { label: "Gallery", icon: ImageIcon, tone: "gallery", onClick: () => openFilePicker(fileIds.media) },
-    { label: "Camera", icon: Camera, tone: "camera", onClick: () => onOpenCamera?.() },
-    { label: "Location", icon: MapPin, tone: "location", onClick: () => setLocationOpen(true) },
-    { label: "Contact", icon: UserRound, tone: "contact", onClick: () => setShareContact(true) },
-    { label: "Document", icon: FileText, tone: "document", onClick: () => openFilePicker(fileIds.doc) },
-    { label: "Poll", icon: BarChart3, tone: "poll", onClick: () => setPollOpen(true) },
-    { label: "Audio", icon: Headphones, tone: "audio", onClick: () => openFilePicker(fileIds.audio) },
-    { label: "Paste", icon: ClipboardPaste, tone: "paste", onClick: pasteFromClipboard },
+    { label: "选择照片", icon: ImageIcon, tone: "gallery", onClick: () => openFilePicker(fileIds.media) },
+    { label: "照片 · 只读一次", icon: Eye, tone: "view-once", onClick: () => openFilePicker(fileIds.viewOnce) },
   ];
 
   const bar = editing ? (
@@ -414,13 +394,13 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
       </button>
     </div>
   ) : replyTo ? (
-    <div className="composer__bar">
-      <div className="quote quote--composer" style={{ "--quote-color": Number(replyTo.sender?.id) === Number(me.id) ? "var(--accent)" : "var(--sender-2)" }}>
+      <div className="composer__bar composer__bar--reply">
+      <div className="quote quote--composer" style={{ "--quote-color": "var(--link)" }}>
         <span className="quote__body">
           <span className="quote__name">{nameOf(replyTo.sender?.id)}</span>
           <span className="quote__text">{previewText(replyTo, me.id)}</span>
         </span>
-        {replyTo.attachments?.[0] && attachmentKind(replyTo.attachments[0]) === "image" ? <img className="quote__thumb" src={replyTo.attachments[0].thumbnail || replyTo.attachments[0].file} alt="" /> : null}
+        {replyTo.attachments?.[0] && !replyTo.is_view_once && attachmentKind(replyTo.attachments[0]) === "image" ? <img className="quote__thumb" src={replyTo.attachments[0].thumbnail || replyTo.attachments[0].file} alt="" /> : null}
       </div>
       <button type="button" className="icon-btn" onClick={onClearReply} aria-label="Cancel reply">
         <X size={20} />
@@ -454,15 +434,15 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
   const attachButton = (
     <button
               type="button"
-              className={`icon-btn ${attachAnchor || attachSheet ? "is-active" : ""}`}
-              aria-label="Attach"
+              className={`icon-btn composer__plus ${attachAnchor || attachSheet ? "is-active" : ""}`}
+              aria-label="Add photo"
               onClick={(event) => {
                 if (isMobile) setAttachSheet(true);
                 else setAttachAnchor(attachAnchor ? null : event.currentTarget);
               }}
               disabled={Boolean(editing)}
             >
-              <Paperclip size={22} className="composer__clip" />
+              <Plus size={23} />
             </button>
   );
 
@@ -509,7 +489,6 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
       ) : (
         <div className="composer__row">
           <div className="composer__pill">
-            {isMobile ? null : attachButton}
             <button
               ref={emojiBtnRef}
               type="button"
@@ -519,6 +498,7 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
             >
               {isMobile && emojiOpen ? <Keyboard size={23} /> : <Smile size={23} />}
             </button>
+            {attachButton}
             <RichInput
               ref={inputRef}
               className="composer__input"
@@ -538,12 +518,6 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
               }}
               maxLength={65000}
             />
-            {isMobile ? attachButton : null}
-            {!text.trim() && onOpenCamera ? (
-              <button type="button" className="icon-btn" aria-label="Camera" onClick={onOpenCamera} disabled={Boolean(editing)}>
-                <Camera size={22} />
-              </button>
-            ) : null}
           </div>
           {text.trim() ? (
             <button type="button" className="send-btn composer__action" onClick={submit} aria-label={editing ? "Save edit" : "Send"}>
@@ -570,30 +544,8 @@ export default function Composer({ room, replyTo, editing, onClearReply, onClear
       )}
       {attachAnchor ? <Menu anchor={attachAnchor} items={attachItems} align="right" onClose={() => setAttachAnchor(null)} /> : null}
       {attachSheet ? <AttachSheet items={attachItems} onClose={() => setAttachSheet(false)} /> : null}
-      <input id={fileIds.media} type="file" accept="image/*,video/*" multiple hidden onChange={handleFiles("media")} />
-      <input id={fileIds.doc} type="file" multiple hidden onChange={handleFiles("document")} />
-      <input id={fileIds.audio} type="file" accept="audio/*" multiple hidden onChange={handleFiles("audio")} />
-      {shareContact ? <ShareContactDialog room={room} onClose={() => setShareContact(false)} /> : null}
-      {pollOpen ? (
-        <PollComposerDialog
-          onClose={() => setPollOpen(false)}
-          onSend={(poll) => {
-            setPollOpen(false);
-            sendPoll(room.id, poll);
-          }}
-        />
-      ) : null}
-      {locationOpen ? (
-        <LocationDialog
-          onClose={() => setLocationOpen(false)}
-          onSend={(location) => {
-            setLocationOpen(false);
-            sendLocation(room.id, location).then((saved) => {
-              if (location.live_seconds && saved?.id) startLiveLocation(room.id, saved);
-            });
-          }}
-        />
-      ) : null}
+      <input id={fileIds.media} type="file" accept="image/*" multiple hidden onChange={handleFiles("photos")} />
+      <input id={fileIds.viewOnce} type="file" accept="image/*" multiple hidden onChange={handleFiles("view-once")} />
       {emojiOpen && isMobile ? (
         <EmojiPicker
           className="emoji-picker--dock"

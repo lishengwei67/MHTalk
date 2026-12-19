@@ -21,13 +21,13 @@ function revokeLater(url) {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-function toItem(file) {
+function toItem(file, viewOnce = false) {
   return {
     id: nextId++,
     file,
     url: URL.createObjectURL(file),
     caption: "",
-    viewOnce: false,
+    viewOnce: viewOnce && attachmentKind({ mime_type: file.type, file_name: file.name }) === "image",
     hd: false,
     ops: [], // photo markup (pencil, text, shapes, blur, emoji)
     redo: [],
@@ -43,8 +43,9 @@ function toItem(file) {
  * Photos are sent in standard quality (resized) unless HD is on.
  */
 export default function MediaComposer({ initialFiles, mode, title, onSend, onClose }) {
-  const [items, setItems] = useState(() => initialFiles.map(toItem));
+  const [items, setItems] = useState(() => initialFiles.map((file) => toItem(file, mode === "view-once")));
   const [active, setActive] = useState(0);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [tool, setTool] = useState(null); // draw | text | rect | blur | null
@@ -77,7 +78,7 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
   const current = items[Math.min(active, items.length - 1)];
   const videoRef = useRef(null);
   useTrimLoop(videoRef, current?.kind === "video" ? current.trim : null);
-  const accept = mode === "media" ? "image/*,video/*" : mode === "audio" ? "audio/*" : undefined;
+  const accept = ["photos", "view-once"].includes(mode) ? "image/*" : mode === "media" ? "image/*,video/*" : mode === "audio" ? "audio/*" : undefined;
 
   function remove(id) {
     const index = items.findIndex((item) => item.id === id);
@@ -91,11 +92,13 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
   async function addMore(event) {
     const picked = [...(event.target.files || [])];
     event.target.value = "";
-    const files = validateFiles(await normalizeFiles(picked), mode);
+    const normalized = await normalizeFiles(picked);
+    const imageFiles = ["photos", "view-once"].includes(mode) ? normalized.filter((file) => file.type.startsWith("image/")) : normalized;
+    const files = validateFiles(imageFiles, ["photos", "view-once"].includes(mode) ? "media" : mode);
     if (!files.length) return;
     const room = MAX_ITEMS - items.length;
     if (files.length > room) toast.error(`You can send up to ${MAX_ITEMS} items at once.`);
-    const added = files.slice(0, Math.max(0, room)).map(toItem);
+    const added = files.slice(0, Math.max(0, room)).map((file) => toItem(file, mode === "view-once"));
     setActive(items.length);
     setItems([...items, ...added]);
   }
@@ -104,7 +107,7 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
   function toggleViewOnce() {
     const next = !current.viewOnce;
     setItems((list) => list.map((item) => (item.id === current.id ? { ...item, viewOnce: next } : item)));
-    toast(next ? `${current.kind === "video" ? "Video" : "Photo"} set to view once` : "View once turned off");
+    toast(next ? "Photo set to view once" : "View once turned off");
   }
 
   function setCaption(value) {
@@ -131,6 +134,12 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
 
   function pickTool(next) {
     setTool((value) => (value === next ? null : next));
+  }
+
+  function closePhotoEditor() {
+    setEditorOpen(false);
+    setTool(null);
+    setStickerOpen(false);
   }
 
   async function openCrop() {
@@ -179,7 +188,7 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
   function toggleHd() {
     const next = !current.hd;
     patchCurrent({ hd: next });
-    toast(next ? "HD: photo will be sent in full resolution" : "Standard quality: faster to send");
+    toast(next ? "将以原图画质发送" : "将以标准画质快速发送");
   }
 
   async function send() {
@@ -190,7 +199,7 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
         items.map(async (item) => ({
           file: item.kind === "image" ? await preparePhoto(item) : item.file,
           caption: item.caption.trim(),
-          viewOnce: item.viewOnce && (item.kind === "image" || item.kind === "video"),
+          viewOnce: item.viewOnce && item.kind === "image",
           // Only send a trim when the user actually shortened the video.
           trim: item.kind === "video" && item.trim && item.duration && (item.trim.start > 0.05 || item.trim.end < item.duration - 0.05) ? item.trim : null,
         })),
@@ -214,78 +223,161 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
 
   const isPhoto = current.kind === "image" && current.file.type !== "image/gif";
   const tools = [
-    { id: "draw", icon: Pencil, label: "Draw" },
-    { id: "text", icon: Type, label: "Text" },
-    { id: "rect", icon: Square, label: "Shape" },
-    { id: "blur", icon: Grid3x3, label: "Blur" },
+    { id: "draw", icon: Pencil, label: "画笔" },
+    { id: "text", icon: Type, label: "文字" },
+    { id: "rect", icon: Square, label: "形状" },
+    { id: "blur", icon: Grid3x3, label: "模糊" },
   ];
 
-  return (
-    <div className="media-composer" role="dialog" aria-label="Send media">
-      <div className="media-composer__top">
-        <IconButton icon={X} label="Discard" onClick={onClose} />
-        {isPhoto ? (
-          <>
-            <div className="media-tools" role="toolbar" aria-label="Edit photo">
-              <IconButton icon={Crop} label="Crop and rotate" onClick={openCrop} />
-              {tools.map((item) => (
-                <IconButton key={item.id} icon={item.icon} label={item.label} active={tool === item.id} onClick={() => pickTool(item.id)} />
-              ))}
-              <span ref={stickerBtnRef}>
-                <IconButton icon={Smile} label="Emoji sticker" active={stickerOpen} onClick={() => setStickerOpen((value) => !value)} />
-              </span>
-              <button type="button" className={`media-tools__hd ${current.hd ? "is-on" : ""}`} aria-pressed={current.hd} onClick={toggleHd} title="HD quality">
-                HD
-              </button>
-              <span className="media-tools__sep" />
-              <IconButton icon={Undo2} label="Undo" disabled={!current.ops.length} onClick={undo} />
-              <IconButton icon={Redo2} label="Redo" disabled={!current.redo.length} onClick={redo} />
-              {stickerOpen ? (
-                <EmojiPicker
-                  className="emoji-picker--tools"
-                  ignoreRefs={[stickerBtnRef]}
-                  onClose={() => setStickerOpen(false)}
-                  onPick={(emoji) => {
-                    setOps([...current.ops, { type: "emoji", text: emoji, x: 0.5, y: 0.5, size: 0.16 }]);
-                    setStickerOpen(false);
-                    setTool(null);
-                    toast("Drag the sticker to move it");
-                  }}
-                />
-              ) : null}
-            </div>
-            <div className="media-composer__actions">
-              <IconButton icon={Copy} label="Copy" onClick={copyImage} />
-              <IconButton icon={Download} label="Download" onClick={downloadImage} />
-            </div>
-          </>
-        ) : (
-          <span className="media-composer__title">{title ? `Send to ${title}` : ""}</span>
-        )}
-      </div>
-      {isPhoto && (tool === "draw" || tool === "text" || tool === "rect") ? (
-        <div className="media-colors" role="radiogroup" aria-label="Colour">
-          {COLORS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={color === value}
-              aria-label={`Colour ${value}`}
-              className={`media-colors__swatch ${color === value ? "is-active" : ""}`}
-              style={{ background: value }}
-              onClick={() => setColor(value)}
-            />
-          ))}
+  const colorPicker = tool === "draw" || tool === "text" || tool === "rect" ? (
+    <div className="media-colors" role="radiogroup" aria-label="选择颜色">
+      {COLORS.map((value) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={color === value}
+          aria-label={`颜色 ${value}`}
+          className={`media-colors__swatch ${color === value ? "is-active" : ""}`}
+          style={{ background: value }}
+          onClick={() => setColor(value)}
+        />
+      ))}
+    </div>
+  ) : null;
+
+  const thumbnails = (
+    <div className="media-composer__thumbs" role="listbox" aria-label="Selected files">
+      {items.map((item, index) => (
+        <div key={item.id} className={`thumb ${index === active ? "is-active" : ""}`} role="option" aria-selected={index === active}>
+          <button type="button" className="thumb__select" onClick={() => setActive(index)} aria-label={`Preview ${item.file.name}`}>
+            {item.viewOnce ? <span className="thumb__once"><ViewOnceIcon size={14} /></span> : null}
+            {item.kind === "image" ? <img src={item.url} alt="" /> : item.kind === "video" ? <video src={`${item.url}#t=0.1`} muted preload="metadata" /> : item.kind === "audio" ? <Headphones size={22} /> : <FileText size={22} />}
+          </button>
+          <button type="button" className="thumb__remove" onClick={() => remove(item.id)} aria-label={`Remove ${item.file.name}`}>
+            <X size={13} />
+          </button>
         </div>
+      ))}
+      {items.length < MAX_ITEMS ? (
+        <button type="button" className="thumb thumb--add" onClick={() => addRef.current?.click()} aria-label="Add more files">
+          <Plus size={24} />
+        </button>
       ) : null}
+      <input ref={addRef} type="file" accept={accept} multiple hidden onChange={addMore} />
+    </div>
+  );
+
+  const captionEditor = (
+    <div className="media-composer__caption">
+      <div className="media-composer__caption-box">
+        <input
+          ref={captionRef}
+          value={current.caption}
+          onChange={(event) => setCaption(event.target.value)}
+          placeholder="Type a message"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              send();
+            }
+          }}
+          maxLength={1024}
+          autoFocus={!isPhoto}
+        />
+        <span ref={emojiBtnRef}>
+          <IconButton icon={Smile} label="Emoji" active={emojiOpen} onClick={() => setEmojiOpen((value) => !value)} />
+        </span>
+        {emojiOpen ? (
+          <EmojiPicker
+            className="emoji-picker--caption"
+            ignoreRefs={[emojiBtnRef]}
+            onClose={() => setEmojiOpen(false)}
+            onPick={(emoji) => {
+              setCaption(current.caption + emoji);
+              captionRef.current?.focus();
+            }}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+
+  const onceToggle = current.kind === "image" ? (
+    <button
+      type="button"
+      className={`media-photo-option ${current.viewOnce ? "is-on" : ""}`}
+      aria-pressed={current.viewOnce}
+      onClick={toggleViewOnce}
+      disabled={mode === "view-once"}
+    >
+      <span className={`media-photo-option__radio ${current.viewOnce ? "is-on" : ""}`} />
+      <ViewOnceIcon size={19} opened={false} />
+      <span>只读一次</span>
+    </button>
+  ) : null;
+
+  if (editorOpen && isPhoto) {
+    return (
+      <div className="media-composer media-composer--editor" role="dialog" aria-label="编辑照片">
+        <div className="media-editor__top">
+          <IconButton icon={X} label="返回照片预览" onClick={closePhotoEditor} />
+          <span className="media-composer__title">编辑照片</span>
+          <span className="media-editor__top-spacer" />
+        </div>
+        <div className="media-composer__preview media-editor__preview">
+          <MarkupCanvas key={current.id} url={current.url} alt={current.file.name} ops={current.ops} tool={tool} color={color} onChange={setOps} />
+        </div>
+        {colorPicker}
+        <div className="media-editor__tools">
+          <div className="media-editor__tool-list" role="toolbar" aria-label="照片编辑工具">
+            <IconButton icon={Undo2} label="撤销" disabled={!current.ops.length} onClick={undo} />
+            {tools.map((item) => (
+              <IconButton key={item.id} icon={item.icon} label={item.label} active={tool === item.id} onClick={() => pickTool(item.id)} />
+            ))}
+            <IconButton icon={Crop} label="裁剪和旋转" onClick={openCrop} />
+            <span ref={stickerBtnRef}>
+              <IconButton icon={Smile} label="添加表情贴纸" active={stickerOpen} onClick={() => setStickerOpen((value) => !value)} />
+            </span>
+            <IconButton icon={Redo2} label="重做" disabled={!current.redo.length} onClick={redo} />
+            <IconButton icon={Copy} label="复制照片" onClick={copyImage} />
+            <IconButton icon={Download} label="下载照片" onClick={downloadImage} />
+            {stickerOpen ? (
+              <EmojiPicker
+                className="emoji-picker--editor-tools"
+                ignoreRefs={[stickerBtnRef]}
+                onClose={() => setStickerOpen(false)}
+                onPick={(emoji) => {
+                  setOps([...current.ops, { type: "emoji", text: emoji, x: 0.5, y: 0.5, size: 0.16 }]);
+                  setStickerOpen(false);
+                  setTool(null);
+                  toast("拖动贴纸可移动位置");
+                }}
+              />
+            ) : null}
+          </div>
+          <button type="button" className="btn btn--primary media-editor__done" onClick={closePhotoEditor}>完成</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`media-composer ${isPhoto ? "media-composer--photo" : ""}`} role="dialog" aria-label={isPhoto ? "发送照片" : "Send media"}>
+      <div className="media-composer__top">
+        <IconButton icon={X} label={isPhoto ? "关闭照片预览" : "Discard"} onClick={onClose} />
+        <span className="media-composer__title">
+          {isPhoto ? (title ? `发送给 ${title}` : "发送照片") : title ? `Send to ${title}` : ""}
+        </span>
+        {isPhoto ? <span className="media-photo__position">{active + 1} / {items.length}</span> : null}
+      </div>
 
       {current?.kind === "video" && current.duration ? (
         <VideoTrimmer url={current.url} duration={current.duration} value={current.trim} onChange={(trim) => patchCurrent({ trim })} sizeBytes={current.file.size} />
       ) : null}
       <div className="media-composer__preview">
         {isPhoto ? (
-          <MarkupCanvas key={current.id} url={current.url} alt={current.file.name} ops={current.ops} tool={tool} color={color} onChange={setOps} />
+          current.ops.length ? <MarkupCanvas key={current.id} url={current.url} alt={current.file.name} ops={current.ops} tool={null} color={color} onChange={setOps} /> : <img src={current.url} alt={current.file.name} />
         ) : current.kind === "image" ? (
           <img src={current.url} alt={current.file.name} />
         ) : current.kind === "video" ? (
@@ -310,80 +402,31 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
         )}
       </div>
 
-      <div className="media-composer__caption">
-        <div className="media-composer__caption-box">
-          <input
-            ref={captionRef}
-            value={current.caption}
-            onChange={(event) => setCaption(event.target.value)}
-            placeholder="Type a message"
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                send();
-              }
-            }}
-            maxLength={1024}
-            autoFocus
-          />
-          <span ref={emojiBtnRef}>
-            <IconButton icon={Smile} label="Emoji" active={emojiOpen} onClick={() => setEmojiOpen((value) => !value)} />
-          </span>
-          {current.kind === "image" || current.kind === "video" ? (
-            <button
-              type="button"
-              className={`icon-btn view-once-toggle ${current.viewOnce ? "is-on" : ""}`}
-              aria-pressed={current.viewOnce}
-              aria-label={current.viewOnce ? "View once on" : "View once off"}
-              data-tooltip="View once"
-              onClick={toggleViewOnce}
-            >
-              <ViewOnceIcon size={24} opened={false} />
-            </button>
-          ) : null}
-          {emojiOpen ? (
-            <EmojiPicker
-              className="emoji-picker--caption"
-              ignoreRefs={[emojiBtnRef]}
-              onClose={() => setEmojiOpen(false)}
-              onPick={(emoji) => {
-                setCaption(current.caption + emoji);
-                captionRef.current?.focus();
-              }}
-            />
-          ) : null}
-        </div>
-      </div>
+      {captionEditor}
 
-      <div className="media-composer__bottom">
-        <div className="media-composer__thumbs" role="listbox" aria-label="Selected files">
-          {items.map((item, index) => (
-            <div key={item.id} className={`thumb ${index === active ? "is-active" : ""}`} role="option" aria-selected={index === active}>
-              <button type="button" className="thumb__select" onClick={() => setActive(index)} aria-label={`Preview ${item.file.name}`}>
-                {item.viewOnce ? <span className="thumb__once"><ViewOnceIcon size={14} /></span> : null}
-                {item.kind === "image" ? (
-                  <img src={item.url} alt="" />
-                ) : item.kind === "video" ? (
-                  <video src={`${item.url}#t=0.1`} muted preload="metadata" />
-                ) : item.kind === "audio" ? (
-                  <Headphones size={22} />
-                ) : (
-                  <FileText size={22} />
-                )}
+      {isPhoto ? (
+        <div className="media-photo__footer">
+          {items.length > 1 ? thumbnails : null}
+          <div className="media-photo__actions">
+            <div className="media-photo__options">
+              <button type="button" className={`media-photo-option ${current.hd ? "is-on" : ""}`} aria-pressed={current.hd} onClick={toggleHd}>
+                <span className={`media-photo-option__radio ${current.hd ? "is-on" : ""}`} />
+                <span>原图</span>
               </button>
-              <button type="button" className="thumb__remove" onClick={() => remove(item.id)} aria-label={`Remove ${item.file.name}`}>
-                <X size={13} />
+              {onceToggle}
+            </div>
+            <div className="media-photo__primary">
+              <button type="button" className="btn btn--ghost media-photo__edit" onClick={() => setEditorOpen(true)}>编辑</button>
+              <button type="button" className="btn btn--primary media-photo__send" onClick={send} disabled={busy}>
+                {busy ? "处理中…" : "发送"}{items.length > 1 ? ` (${items.length})` : ""}
               </button>
             </div>
-          ))}
-          {items.length < MAX_ITEMS ? (
-            <button type="button" className="thumb thumb--add" onClick={() => addRef.current?.click()} aria-label="Add more files">
-              <Plus size={24} />
-            </button>
-          ) : null}
-          <input ref={addRef} type="file" accept={accept} multiple hidden onChange={addMore} />
+          </div>
         </div>
-        <div className="media-composer__send">
+      ) : (
+        <div className="media-composer__bottom">
+          {thumbnails}
+          <div className="media-composer__send">
           <button
             type="button"
             className={`fab fab--send ${busy ? "is-busy" : ""}`}
@@ -395,8 +438,9 @@ export default function MediaComposer({ initialFiles, mode, title, onSend, onClo
             <Send size={24} />
             <span className="fab__count">{items.length}</span>
           </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

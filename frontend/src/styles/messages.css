@@ -3,7 +3,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  margin-top: 2px;
+  margin-top: 1px;
   content-visibility: auto;
   contain-intrinsic-size: auto 52px;
 }
@@ -86,12 +86,12 @@
   position: relative;
   min-width: 70px;
   max-width: 100%;
-  padding: 6px 7px 8px 9px;
-  border-radius: 8px;
-  box-shadow: var(--shadow-bubble);
+  padding: 8px 11px 9px;
+  border-radius: 26px;
+  box-shadow: none;
   color: var(--text);
   font-size: var(--fs-md);
-  line-height: 19px;
+  line-height: 1.42;
   word-wrap: break-word;
   overflow-wrap: anywhere;
 }
@@ -101,23 +101,40 @@
 .bubble--in {
   background: var(--bubble-in);
 }
-.has-tail .bubble--out {
-  border-top-right-radius: 0;
+.bubble--out .quote {
+  --quote-bg: rgba(255, 255, 255, 0.16);
+  border-left: 0;
 }
-.has-tail .bubble--in {
-  border-top-left-radius: 0;
+.bubble--out .quote__body {
+  padding-left: 12px;
+}
+.bubble--out .quote__name {
+  color: rgba(255, 255, 255, 0.96);
+}
+.bubble--out .quote__text {
+  color: rgba(255, 255, 255, 0.82);
+}
+.bubble--in .quote {
+  --quote-bg: rgba(255, 255, 255, 0.08);
+}
+.msg-row.is-cluster-middle,
+.msg-row.is-cluster-end:not(.is-cluster-start) {
+  margin-top: 1px;
 }
 .bubble-tail {
-  position: absolute;
-  top: 0;
+  display: none;
 }
-.bubble-tail--out {
-  right: -8px;
-  color: var(--bubble-out);
+.msg-row.is-cluster-start:not(.is-cluster-end) .bubble--out {
+  border-bottom-right-radius: 5px;
 }
-.bubble-tail--in {
-  left: -8px;
-  color: var(--bubble-in);
+.msg-row.is-cluster-start:not(.is-cluster-end) .bubble--in {
+  border-bottom-left-radius: 5px;
+}
+.msg-row.is-cluster-end:not(.is-cluster-start) .bubble--out {
+  border-top-right-radius: 5px;
+}
+.msg-row.is-cluster-end:not(.is-cluster-start) .bubble--in {
+  border-top-left-radius: 5px;
 }
 .bubble__sender {
   display: block;
@@ -724,13 +741,13 @@
 .quote {
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
   min-width: 160px;
   margin-bottom: 4px;
-  border-radius: 6px;
+  border-radius: 12px;
   background: var(--quote-bg);
-  border-left: 4px solid var(--quote-color, var(--accent));
+  border-left: 3px solid var(--quote-color, var(--accent));
   overflow: hidden;
   text-align: left;
 }
@@ -739,7 +756,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  padding: 5px 8px 6px 6px;
+  padding: 7px 10px 8px 9px;
 }
 .quote__name {
   color: var(--quote-color, var(--accent));
@@ -750,13 +767,14 @@
   color: var(--text-secondary);
   font-size: var(--fs-sm);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 .quote__thumb {
   width: 56px;
   height: 56px;
+  border-radius: 9px;
   object-fit: cover;
   flex: none;
 }

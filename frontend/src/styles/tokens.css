@@ -52,11 +52,11 @@
   --warning: #ffd279;
 
   /* Bubbles */
-  --bubble-out: #144d37;
-  --bubble-out-meta: rgba(233, 237, 239, 0.62);
+  --bubble-out: #2f5db8;
+  --bubble-out-meta: rgba(255, 255, 255, 0.78);
   --bubble-in: #242626;
   --bubble-in-meta: rgba(233, 237, 239, 0.55);
-  --quote-out: #0d3a29;
+  --quote-out: #456fc1;
   --quote-in: #1d1f1f;
   --system-bubble: #1d1f1f;
 
@@ -134,11 +134,11 @@
   --drawer-width: 30%;
 
   /* Type */
-  --font: "Segoe UI", "Helvetica Neue", Helvetica, "Lucida Grande", Arial, Ubuntu, Cantarell, "Fira Sans", sans-serif;
+  --font: "Roboto", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   --fs-xs: 12px;
   --fs-sm: 13px;
-  --fs-md: 14.2px;
+  --fs-md: 15px;
   --fs-lg: 16px;
   --fs-xl: 19px;
 }
@@ -194,11 +194,11 @@
   --warning: #8a6d00;
 
   /* Bubbles */
-  --bubble-out: #d9fdd3;
-  --bubble-out-meta: rgba(17, 27, 33, 0.5);
+  --bubble-out: #3a66bb;
+  --bubble-out-meta: rgba(255, 255, 255, 0.82);
   --bubble-in: #ffffff;
   --bubble-in-meta: rgba(17, 27, 33, 0.5);
-  --quote-out: #d1f4cc;
+  --quote-out: #5a7dc5;
   --quote-in: #f5f6f6;
   --system-bubble: #ffffff;
 
