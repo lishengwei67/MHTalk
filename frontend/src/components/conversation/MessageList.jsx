@@ -70,7 +70,7 @@ export default function MessageList({ room, me, contactMap, selectMode, selected
     },
     [room.participants, contactMap, me.id],
   );
-  const colorOf = useCallback((userId) => (Number(userId) === Number(me.id) ? "var(--accent)" : senderColor(userId)), [me.id]);
+  const colorOf = useCallback(() => "var(--link)", []);
   const userOf = useCallback(
     (userId) => (Number(userId) === Number(me.id) ? me : room.participants.find((p) => Number(p.user?.id) === Number(userId))?.user || null),
     [room.participants, me],
@@ -235,6 +235,7 @@ export default function MessageList({ room, me, contactMap, selectMode, selected
     const result = [];
     items.forEach((message, index) => {
       const previous = items[index - 1];
+      const next = items[index + 1];
       const newDay = !previous || !sameDay(previous.created_at, message.created_at);
       const system = isGroupEvent(message);
       const sameSender =
@@ -246,7 +247,17 @@ export default function MessageList({ room, me, contactMap, selectMode, selected
         Number(previous.sender?.id) === Number(message.sender?.id) &&
         new Date(message.created_at) - new Date(previous.created_at) < GROUP_GAP_MS &&
         message.id !== unreadMarker;
-      result.push({ message, newDay, first: !sameSender, system });
+      const sameNext =
+        next &&
+        sameDay(message.created_at, next.created_at) &&
+        !system &&
+        !isSystemMessage(message) &&
+        !isGroupEvent(next) &&
+        !isSystemMessage(next) &&
+        Number(message.sender?.id) === Number(next.sender?.id) &&
+        new Date(next.created_at) - new Date(message.created_at) < GROUP_GAP_MS &&
+        next.id !== unreadMarker;
+      result.push({ message, newDay, first: !sameSender, last: !sameNext, system });
     });
     return result;
   }, [items, unreadMarker]);
@@ -267,7 +278,7 @@ export default function MessageList({ room, me, contactMap, selectMode, selected
           </div>
         ) : null}
 
-        {rows.map(({ message, newDay, first, system }) => {
+        {rows.map(({ message, newDay, first, last, system }) => {
           const isOwn = Number(message.sender?.id) === Number(me.id);
           const key = message.client_message_id && !message.id ? message.client_message_id : message.id;
           const senderUser = message.sender;
@@ -294,6 +305,8 @@ export default function MessageList({ room, me, contactMap, selectMode, selected
                   myId={me.id}
                   isOwn={isOwn}
                   showTail={first}
+                  clusterStart={first}
+                  clusterEnd={last}
                   senderName={room.isGroup && first && !isOwn ? displayUserName(senderUser, contactMap) : isOwn ? "" : ""}
                   senderColor={senderColor(senderUser?.id)}
                   senderAvatar={senderUser?.profile?.profile_picture}

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Download, Forward, Heart, Info, MoreVertical, Pencil, Pin, PinOff, Reply, Smile, Star, StarOff, Trash2, CheckSquare, X } from "lucide-react";
-import { errorMessage, mediaUrl } from "../../api/client";
+import { Copy, Forward, MoreVertical, Reply, Star, Trash2, CheckSquare, X } from "lucide-react";
+import { errorMessage } from "../../api/client";
 import { contactsApi } from "../../api/endpoints";
 import { formatPhone, phoneDigits } from "../../utils/phone";
 import { callUser } from "../calls/callUser";
 import { useMediaQuery } from "../../hooks";
 import { toast } from "../../services/toast";
-import { applyMessagePatch, openChatWith, reactTo, retryMessage, sendFile, toggleStar, togglePinMessage, votePoll } from "../../store/actions";
+import { applyMessagePatch, openChatWith, reactTo, retryMessage, sendFile, toggleStar, votePoll } from "../../store/actions";
 import { getState, useStore } from "../../store/store";
 import { attachmentKind, contactsByUser, displayUserName, groupAbilities, isSavedContact, messageKind, profileName, roomTitle, canOpenViewOnceHere } from "../../utils/messages";
 import { askBlock } from "../chat-list/roomMenu";
@@ -14,11 +14,9 @@ import { IconButton, Menu } from "../common/ui";
 import { useApp } from "../layout/AppContext";
 import { useCalls } from "../calls/callContext";
 import GroupCallBanner from "../calls/GroupCallBanner";
-import CameraCapture from "../media/CameraCapture";
 import Lightbox from "../media/Lightbox";
 import MediaComposer from "../media/MediaComposer";
-import { normalizeFiles, openFilePicker, validateFiles } from "../../utils/files";
-import { rememberSticker } from "../../utils/stickers";
+import { normalizeFiles, validateFiles } from "../../utils/files";
 import { canDeleteForEveryone, canEdit } from "../../utils/rules";
 import Composer from "./Composer";
 import ConversationHeader from "./ConversationHeader";
@@ -58,7 +56,6 @@ export default function Conversation({ roomId }) {
   const [reacting, setReacting] = useState(null); // { anchor, message }
   const [dialog, setDialog] = useState(null); // { type, messages | message }
   const [composerFiles, setComposerFiles] = useState(null); // { files, mode }
-  const [camera, setCamera] = useState(false);
   const [lightbox, setLightbox] = useState(null); // { items, index }
   const [viewOnce, setViewOnce] = useState(null); // message being viewed once
   const [statusView, setStatusView] = useState(null); // { groups, statusId } from a status reaction card
@@ -125,7 +122,9 @@ export default function Conversation({ roomId }) {
     // picker, so people find them through "Document". Treat those as photos.
     const recovered = picked.every((file, index) => !file.type && files[index].type);
     if (mode === "document" && recovered && files.every((file) => /^(image|video)\//.test(file.type))) mode = "media";
-    const accepted = validateFiles(files, mode === "media" ? "media" : mode === "audio" ? "audio" : "any");
+    const acceptedFiles = ["photos", "view-once"].includes(mode) ? files.filter((file) => file.type.startsWith("image/")) : files;
+    const validationMode = ["media", "photos", "view-once"].includes(mode) ? "media" : mode === "audio" ? "audio" : "any";
+    const accepted = validateFiles(acceptedFiles, validationMode);
     if (accepted.length) setComposerFiles({ files: accepted, mode });
   }, []);
 
@@ -321,63 +320,21 @@ export default function Conversation({ roomId }) {
 
   function messageMenuItems(message) {
     const kind = messageKind(message);
-    const isOwn = Number(message.sender?.id) === Number(me.id);
     const viewOnceMessage = kind === "view_once";
-    const attachment = viewOnceMessage ? null : message.attachments?.[0];
     const text = kind === "text" || ((kind === "image" || kind === "video") && message.content) ? message.content : "";
-    // View once: no copy / download / forward / star / pin (like WhatsApp).
+    const canCopy = Boolean(text) && !viewOnceMessage;
     return [
-      isOwn && message.id ? { label: "Message info", icon: Info, onClick: () => app.openDrawer("messageInfo", { roomId, messageId: message.id }) } : null,
-      isMember ? { label: "Reply", icon: Reply, onClick: () => handleAction("reply", message) } : null,
-      text
-        ? {
-            label: "Copy",
-            icon: Copy,
-            onClick: () =>
-              navigator.clipboard?.writeText(text).then(
-                () => toast("Message copied"),
-                () => toast.error("Couldn't copy."),
-              ),
-          }
-        : null,
-      isMember ? { label: "React", icon: Smile, onClick: () => setReacting({ anchor: menu?.anchor, message }) } : null,
-      attachment || message.voice_note
-        ? {
-            label: "Download",
-            icon: Download,
-            onClick: () => {
-              const link = document.createElement("a");
-              link.href = mediaUrl(attachment?.file || message.voice_note?.audio);
-              link.download = attachment?.file_name || "voice-message";
-              link.target = "_blank";
-              link.rel = "noopener";
-              link.click();
-            },
-          }
-        : null,
-      message.message_type === "STICKER" && attachment
-        ? {
-            label: "Add to my stickers",
-            icon: Heart,
-            onClick: async () => {
-              try {
-                const blob = await fetch(mediaUrl(attachment.file)).then((response) => response.blob());
-                await rememberSticker(new File([blob], attachment.file_name || "sticker.webp", { type: blob.type || "image/webp" }));
-                toast("Added to your stickers");
-              } catch {
-                toast.error("Couldn't save this sticker.");
-              }
-            },
-          }
-        : null,
-      kind !== "call" && !viewOnceMessage ? { label: "Forward", icon: Forward, onClick: () => setDialog({ type: "forward", messages: [message] }) } : null,
-      isMember && !viewOnceMessage ? (message.is_pinned ? { label: "Unpin", icon: PinOff, onClick: () => togglePinMessage(roomId, message) } : { label: "Pin", icon: Pin, onClick: () => togglePinMessage(roomId, message) }) : null,
-      viewOnceMessage ? null : message.is_starred ? { label: "Unstar", icon: StarOff, onClick: () => toggleStar(roomId, [message], false) } : { label: "Star", icon: Star, onClick: () => toggleStar(roomId, [message], true) },
-      canEdit(message, me.id) ? { label: "Edit", icon: Pencil, onClick: () => { setReplyTo(null); setEditing(message); } } : null,
-      { label: "Select", icon: CheckSquare, onClick: () => { setSelectMode(true); setSelectedIds([message.id]); } },
+      { label: "回复", icon: Reply, disabled: !isMember, onClick: () => handleAction("reply", message) },
+      {
+        label: "复制",
+        icon: Copy,
+        disabled: !canCopy,
+        onClick: () => navigator.clipboard?.writeText(text).then(() => toast("Message copied"), () => toast.error("Couldn't copy.")),
+      },
+      { label: "多选", icon: CheckSquare, onClick: () => { setSelectMode(true); setSelectedIds(message.id ? [message.id] : []); } },
       { divider: true },
-      { label: "Delete", icon: Trash2, danger: true, onClick: () => setDialog({ type: "delete", messages: [message] }) },
-    ].filter(Boolean);
+      { label: "删除", icon: Trash2, danger: true, onClick: () => setDialog({ type: "delete", messages: [message] }) },
+    ];
   }
 
   if (!room) return null;
@@ -410,7 +367,7 @@ export default function Conversation({ roomId }) {
 
   return (
     <section
-      className={`conversation ${composerFiles || camera ? "has-media-composer" : ""}`}
+      className={`conversation ${composerFiles ? "has-media-composer" : ""}`}
       onDragEnter={(event) => {
         if (!event.dataTransfer?.types?.includes("Files")) return;
         dragDepth.current += 1;
@@ -483,31 +440,6 @@ export default function Conversation({ roomId }) {
         {composerFiles ? (
           <MediaComposer initialFiles={composerFiles.files} mode={composerFiles.mode} title={title} onSend={sendComposerItems} onClose={() => setComposerFiles(null)} />
         ) : null}
-        <input
-          id="conv-camera-gallery"
-          type="file"
-          accept="image/*,video/*"
-          multiple
-          hidden
-          onChange={(event) => {
-            const files = [...(event.target.files || [])];
-            event.target.value = "";
-            if (files.length) pickFiles(files.slice(0, 30), "media");
-          }}
-        />
-        {camera ? (
-          <CameraCapture
-            onClose={() => setCamera(false)}
-            onGallery={() => {
-              setCamera(false);
-              openFilePicker("conv-camera-gallery");
-            }}
-            onCapture={(file) => {
-              setCamera(false);
-              setComposerFiles({ files: [file], mode: "media" });
-            }}
-          />
-        ) : null}
         {dragging ? (
           <div className="drop-zone">
             <div>Drop files to send to {title}</div>
@@ -529,7 +461,6 @@ export default function Conversation({ roomId }) {
           onClearReply={() => setReplyTo(null)}
           onClearEdit={() => setEditing(null)}
           onPickFiles={pickFiles}
-          onOpenCamera={() => setCamera(true)}
         />
       )}
 

@@ -1,7 +1,7 @@
 import { memo, useRef, useState } from "react";
 import { Ban, ChevronDown, Download, FileText, Forward, Image as ImageIcon, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Pin, Play, Reply, RotateCw, Smile, Star, Video, Video as VideoIcon } from "lucide-react";
 import { mediaUrl } from "../../api/client";
-import { emojiOnly } from "../../utils/emoji";
+import { emojiOnly as detectEmojiOnly } from "../../utils/emoji";
 import { clockTime, duration as formatDuration, fileSize } from "../../utils/format";
 import { attachmentKind, callSummary, messageKind, parseSpecial, previewText, URL_PATTERN } from "../../utils/messages";
 import { BubbleTail } from "../common/Icons";
@@ -13,8 +13,6 @@ import { LinkPreviewCard,
 
 const SWIPE_REPLY_AT = 64; // px the row must travel to reply
 const SWIPE_MAX = 96;
-
-const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u;
 
 function highlight(part, query, keyBase) {
   if (!query) return part;
@@ -102,11 +100,14 @@ function Meta({ message, isOwn, overlay }) {
 
 function ReplyQuote({ reply, nameOf, colorOf, onJump, myId }) {
   if (!reply) return null;
-  const attachment = reply.attachment;
+  const attachment = reply.attachment || reply.attachments?.[0] || null;
   const kind = attachment ? attachmentKind(attachment) : null;
+  const viewOnceText = reply.message_type === "VIDEO" ? "只读一次视频" : reply.message_type === "VOICE" ? "只读一次语音" : "只读一次照片";
   const text = reply.is_deleted
     ? "This message was deleted"
-    : reply.is_view_once || reply.message_type === "POLL" || reply.message_type === "LOCATION"
+    : reply.is_view_once
+      ? viewOnceText
+      : reply.message_type === "POLL" || reply.message_type === "LOCATION"
       ? previewText({ ...reply, attachments: attachment ? [attachment] : [] }, myId)
       : reply.content
       ? previewText({ ...reply, attachments: attachment ? [attachment] : [] }, myId)
@@ -131,7 +132,9 @@ function ReplyQuote({ reply, nameOf, colorOf, onJump, myId }) {
         <span className="quote__name">{nameOf(reply.sender_id)}</span>
         <span className="quote__text">{text}</span>
       </span>
-      {kind === "image" && attachment.file && !reply.is_view_once ? <img className="quote__thumb" src={mediaUrl(attachment.thumbnail || attachment.file)} alt="" /> : null}
+      {kind === "image" && !reply.is_view_once && (attachment.thumbnail || attachment.file) ? (
+        <img className="quote__thumb" src={mediaUrl(attachment.thumbnail || attachment.file)} alt="" />
+      ) : null}
     </button>
   );
 }
@@ -350,7 +353,7 @@ function StatusPreview({ payload, ownerName, onOpen }) {
 
 /** Reaction or text reply to a status: the status card + the emoji / text. */
 function StatusReactionCard({ payload, onOpen, ownerName }) {
-  const emojiReply = payload.emoji || (payload.text && emojiOnly(payload.text)) || "";
+  const emojiReply = payload.emoji || (payload.text && detectEmojiOnly(payload.text)) || "";
   return (
     <div className="status-reaction is-clickable">
       <StatusPreview payload={payload} ownerName={ownerName} onOpen={onOpen} />
@@ -383,6 +386,8 @@ function MessageBubble({
   myId,
   isOwn,
   showTail,
+  clusterStart,
+  clusterEnd,
   senderName,
   senderColor,
   senderAvatar,
@@ -483,8 +488,8 @@ function MessageBubble({
   const caption = kind === "image" || kind === "video" ? message.content : "";
   const statusRef = message.status_ref && kind !== "status_reaction" ? message.status_ref : null;
   // A reply to a status that is only emoji shows them big, like WhatsApp.
-  const statusEmoji = Boolean(statusRef) && kind === "text" && message.content && message.content.length <= 24 && EMOJI_ONLY.test(message.content);
-  const emojiOnly = !statusRef && ((kind === "text" && message.content && message.content.length <= 24 && EMOJI_ONLY.test(message.content)) || kind === "sticker");
+  const statusEmoji = Boolean(statusRef) && kind === "text" && message.content && message.content.length <= 24 && Boolean(detectEmojiOnly(message.content));
+  const emojiOnly = !statusRef && ((kind === "text" && message.content && message.content.length <= 24 && Boolean(detectEmojiOnly(message.content))) || kind === "sticker");
   const isMedia = !statusRef && (((kind === "image" || kind === "video") && !caption) || kind === "gif");
   const pending = Boolean(message._pending);
 
@@ -575,7 +580,7 @@ function MessageBubble({
 
   return (
     <div
-      className={`msg-row ${isOwn ? "msg-row--out" : "msg-row--in"} ${showTail ? "has-tail" : ""} ${selectMode ? "is-selecting" : ""} ${selected ? "is-selected" : ""} ${highlighted ? "is-highlighted" : ""}`}
+      className={`msg-row ${isOwn ? "msg-row--out" : "msg-row--in"} ${showTail ? "has-tail" : ""} ${clusterStart && !clusterEnd ? "is-cluster-start" : ""} ${clusterEnd && !clusterStart ? "is-cluster-end" : ""} ${!clusterStart && !clusterEnd ? "is-cluster-middle" : ""} ${selectMode ? "is-selecting" : ""} ${selected ? "is-selected" : ""} ${highlighted ? "is-highlighted" : ""}`}
       data-message-id={message.id || message.client_message_id}
       onClick={selectMode && !message.is_deleted ? act("toggleSelect") : undefined}
       onDoubleClick={!selectMode && !message.is_deleted && !pending ? act("reply") : undefined}

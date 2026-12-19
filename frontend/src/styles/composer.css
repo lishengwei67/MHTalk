@@ -33,6 +33,9 @@
   width: 40px;
   height: 40px;
 }
+.composer__pill .composer__plus {
+  color: var(--accent);
+}
 .composer__pill .icon-btn.is-rotated svg {
   transform: rotate(45deg);
   transition: transform 0.15s ease;
@@ -95,6 +98,23 @@
 .composer__bar .quote {
   margin: 0;
   background: var(--quote-bg);
+}
+.composer__bar--reply {
+  gap: 7px;
+  padding: 0;
+  background: transparent;
+}
+.composer__bar--reply .quote {
+  flex: 1;
+  width: auto;
+  min-height: 52px;
+  margin: 0;
+  background: var(--panel-raised);
+}
+.composer__bar--reply > .icon-btn {
+  flex: none;
+  border-radius: 50%;
+  background: var(--panel-raised);
 }
 .composer__bar--edit {
   color: var(--accent);
@@ -465,7 +485,7 @@
   font-weight: 500;
 }
 
-/* WhatsApp-style layout: [emoji | text | clip | camera] (mic/send) */
+/* Signal-style layout: [emoji | plus | text] (mic/send) */
 .composer__action {
   width: 52px;
   height: 52px;
@@ -476,7 +496,16 @@
   margin-left: 0;
 }
 .composer__action.composer__mic {
-  color: var(--badge-text);
+  background: var(--panel-raised);
+  color: var(--icon);
+  box-shadow: none;
+}
+.composer__action.composer__mic:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-strong);
+}
+.composer__action.composer__mic:active:not(:disabled) {
+  background: var(--selected-bg);
 }
 .composer__clip {
   transform: rotate(-45deg);
@@ -523,7 +552,7 @@
 }
 .attach-sheet__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px 8px;
 }
 .attach-sheet__item {
