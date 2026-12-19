@@ -29,7 +29,7 @@ from .models import (
     StatusReaction,
 )
 
-from .utils import status_contact_ids, notify_status_feed_changed, notify_status_viewed
+from .utils import status_contact_ids, saved_contact_ids, saved_by_ids, notify_status_feed_changed, notify_status_viewed
 from .serializers import (
     StatusSerializer,
     UploadStatusSerializer,
@@ -65,10 +65,10 @@ class StatusContactsAPIView(APIView):
 
     @extend_schema(summary="Contacts for status privacy", tags=["Status"])
     def get(self, request):
-        # The current MHTalk Contacts UI is populated from existing private
-        # conversations as well as saved Contact records. Include both sources
-        # so the privacy picker does not omit a contact visible in the app.
-        saved_ids = set(Contact.objects.filter(owner=request.user).values_list("contact_user_id", flat=True))
+        # Status audience selection follows the same relationships as the
+        # social feed, with existing private chats kept available for legacy
+        # status audiences.
+        saved_ids = saved_contact_ids(request.user.pk)
         private_chat_ids = Participant.objects.filter(
             room__room_type=RoomType.PRIVATE,
             room__is_active=True,
@@ -192,7 +192,7 @@ class ContactsStatusAPIView(APIView):
         tags=["Status"],
     )
 
-    def can_view_status(self, status_obj, user, contact_ids, saved_me_ids=None, chat_partner_ids=None):
+    def can_view_status(self, status_obj, user, contact_ids, saved_me_ids=None, chat_partner_ids=None, mutual_ids=None):
         # The owner's statuses are handled by MyStatusAPIView.
         if status_obj.user_id == user.id:
             return False
@@ -209,15 +209,18 @@ class ContactsStatusAPIView(APIView):
         if saved_me_ids is not None:
             owner_has_saved_viewer = status_obj.user_id in saved_me_ids
         else:
-            owner_has_saved_viewer = Contact.objects.filter(
-                owner_id=status_obj.user_id,
-                contact_user_id=user.id,
-            ).exists()
+            owner_has_saved_viewer = user.id in saved_contact_ids(status_obj.user_id)
 
-        # "Everyone": anyone who has a chat with the owner or has them saved
-        # (or whom the owner saved) — never strangers.
+        # Everyone audience is public to all signed-in users.
         if visibility == StatusVisibility.EVERYONE:
-            return status_obj.user_id in contact_ids or owner_has_saved_viewer
+            return True
+
+        if visibility == StatusVisibility.MUTUALS:
+            if mutual_ids is not None:
+                return status_obj.user_id in mutual_ids
+            from apps.social.models import Follow
+
+            return Follow.objects.filter(follower_id=user.id, following_id=status_obj.user_id).exists() and Follow.objects.filter(follower_id=status_obj.user_id, following_id=user.id).exists()
 
         # For all other privacy modes, the viewer must know the owner
         # (saved them or chats with them).
@@ -246,28 +249,30 @@ class ContactsStatusAPIView(APIView):
 
     def get(self, request):
 
-        contact_ids = set(
-            Contact.objects.filter(owner=request.user).values_list("contact_user_id", flat=True)
-        )
+        contact_ids = saved_contact_ids(request.user.pk)
         chat_partner_ids = set(Participant.objects.filter(
             room__room_type=RoomType.PRIVATE,
             room__is_active=True,
             room__participants__user=request.user,
         ).exclude(user=request.user).values_list("user_id", flat=True))
         contact_ids |= chat_partner_ids
-        saved_me_ids = set(
-            Contact.objects.filter(contact_user=request.user).values_list("owner_id", flat=True)
-        )
+        saved_me_ids = saved_by_ids(request.user.pk)
 
         # Only people connected to me (saved either way or chatting) can
         # ever show up; each status is then checked against its audience.
-        candidate_ids = contact_ids | saved_me_ids
+        public_status_ids = Status.objects.filter(visibility=StatusVisibility.EVERYONE, is_deleted=False, expires_at__gt=timezone.now(), user__is_active=True, user__is_deleted=False).values_list("user_id", flat=True)
+        candidate_ids = contact_ids | saved_me_ids | set(public_status_ids)
         # Blocked either way: neither side sees the other's status.
         from apps.chat.utils import blocked_user_ids
 
         blocked = blocked_user_ids(request.user.id)
         candidate_ids -= blocked
         contact_ids -= blocked
+        from apps.social.models import Follow
+
+        follows = set(Follow.objects.filter(follower=request.user, following_id__in=candidate_ids).values_list("following_id", flat=True))
+        followers = set(Follow.objects.filter(following=request.user, follower_id__in=candidate_ids).values_list("follower_id", flat=True))
+        mutual_ids = follows & followers
 
         statuses = (
             Status.objects.filter(
@@ -286,7 +291,7 @@ class ContactsStatusAPIView(APIView):
 
         for status_obj in statuses:
             if not self.can_view_status(
-                status_obj, request.user, contact_ids, saved_me_ids, chat_partner_ids
+                status_obj, request.user, contact_ids, saved_me_ids, chat_partner_ids, mutual_ids
             ):
                 continue
 
@@ -393,7 +398,7 @@ class StatusReactionAPIView(APIView):
         if status_obj.user_id == request.user.id:
             return Response({"detail": "You cannot react to your own status."}, status=status.HTTP_400_BAD_REQUEST)
 
-        contact_ids = set(Contact.objects.filter(owner=request.user).values_list("contact_user_id", flat=True))
+        contact_ids = saved_contact_ids(request.user.pk)
         contact_ids.update(
             Participant.objects.filter(
                 room__room_type=RoomType.PRIVATE,

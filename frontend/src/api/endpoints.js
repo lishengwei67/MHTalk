@@ -3,7 +3,7 @@ import api, { asList } from "./client";
 /**
  * Every backend call used by the UI lives here, grouped by feature, so
  * components never build URLs themselves. Paths match the Django URLConfs
- * under /api/accounts, /api/chat, /api/status and /api/calls.
+ * under /api/accounts, /api/chat, /api/status and /api/social.
  */
 
 const form = (fields) => {
@@ -33,12 +33,7 @@ export const authApi = {
 
 export const contactsApi = {
   list: () => api.get("accounts/contacts/").then((r) => asList(r.data)),
-  create: (name, phone_number) =>
-    api.post("accounts/contacts/", { name, phone_number }).then((r) => r.data),
-  update: (id, fields) => api.patch(`accounts/contacts/${id}/`, fields).then((r) => r.data),
-  remove: (id) => api.delete(`accounts/contacts/${id}/`),
-  lookup: (phone) => api.get("accounts/users/lookup/", { params: { phone } }).then((r) => r.data),
-  commonGroups: (userId) => api.get(`accounts/users/${userId}/common-groups/`).then((r) => r.data),
+
 };
 
 export const chatApi = {
@@ -48,25 +43,10 @@ export const chatApi = {
   rooms: () => api.get("chat/rooms/", { params: { archived: "all" } }).then((r) => asList(r.data)),
   roomInfo: (roomId) => api.get(`chat/rooms/${roomId}/info/`).then((r) => r.data),
   openPrivate: (userId) => api.post("chat/rooms/private/", { user_id: userId }).then((r) => r.data),
-  createGroup: ({ name, description, photo, participants }) =>
-    api.post("chat/rooms/group/", form({ name, description, photo, participants })).then((r) => r.data),
-  updateGroup: (roomId, fields) => api.patch(`chat/rooms/${roomId}/info/`, form(fields)).then((r) => r.data),
-  addMembers: (roomId, userIds) =>
-    api.post(`chat/rooms/${roomId}/participants/`, { user_ids: userIds }).then((r) => r.data),
-  removeMember: (roomId, userId) => api.delete(`chat/rooms/${roomId}/participants/${userId}/`),
-  setAdmin: (roomId, userId, isAdmin) =>
-    api.patch(`chat/rooms/${roomId}/participants/${userId}/admin/`, { is_admin: isAdmin }).then((r) => r.data),
-  leaveGroup: (roomId) => api.post(`chat/rooms/${roomId}/leave/`),
-  setGroupPermissions: (roomId, fields) => api.patch(`chat/rooms/${roomId}/permissions/`, fields).then((r) => r.data),
-  inviteLink: (roomId) => api.get(`chat/rooms/${roomId}/invite-link/`).then((r) => r.data),
-  resetInviteLink: (roomId) => api.post(`chat/rooms/${roomId}/invite-link/reset/`).then((r) => r.data),
-  invitePreview: (code) => api.get(`chat/invite/${encodeURIComponent(code)}/`).then((r) => r.data),
-  joinViaInvite: (code) => api.post(`chat/invite/${encodeURIComponent(code)}/join/`).then((r) => r.data),
   archive: (roomId, isArchived) => api.post("chat/rooms/archive/", { room: roomId, is_archived: isArchived }),
   archiveMany: (roomIds, isArchived) =>
     api.post("chat/rooms/archive/", { rooms: roomIds, is_archived: isArchived }),
   pin: (roomId, isPinned) => api.post("chat/rooms/pin/", { room: roomId, is_pinned: isPinned }),
-  favorite: (roomId, isFavorite) => api.post("chat/rooms/favorite/", { room: roomId, is_favorite: isFavorite }),
   mute: (roomId, duration) => api.post("chat/rooms/mute/", { room: roomId, duration }).then((r) => r.data),
   markRead: (roomId) => api.post(`chat/rooms/${roomId}/read/`).then((r) => r.data),
   markAllRead: () => api.post("chat/rooms/read-all/").then((r) => r.data),
@@ -154,19 +134,21 @@ export const statusApi = {
   remove: (id) => api.delete(`status/${id}/delete/`),
 };
 
-export const callApi = {
-  start: (room, call_type) => api.post("calls/start/", { room, call_type }).then((r) => r.data),
-  accept: (id) => api.post(`calls/${id}/accept/`),
-  reject: (id) => api.post(`calls/${id}/reject/`),
-  end: (id) => api.post(`calls/${id}/end/`).then((r) => r.data),
-  // Paginated (30 per page, newest first): { calls, hasMore }.
-  history: (page = 1) =>
-    api.get("calls/history/", { params: { page } }).then((r) => ({ calls: asList(r.data), hasMore: Boolean(r.data?.next) })),
-  active: () => api.get("calls/active/").then((r) => asList(r.data)),
-  current: () => api.get("calls/current/").then((r) => asList(r.data)),
-  missed: () => api.get("calls/missed/").then((r) => r.data),
-  iceServers: () => api.get("calls/ice-servers/").then((r) => r.data),
-  acknowledgeMissed: () => api.post("calls/missed/").then((r) => r.data),
+export const socialApi = {
+  posts: (feed = "home", offset = 0) => api.get("social/posts/", { params: { feed, offset } }).then((r) => r.data),
+  publish: (fields, onUploadProgress) => api.post("social/posts/", form(fields), { onUploadProgress }).then((r) => r.data),
+  remove: (id) => api.delete(`social/posts/${id}/`),
+  post: (id) => api.get(`social/posts/${id}/`).then((r) => r.data),
+  like: (id) => api.post(`social/posts/${id}/like/`).then((r) => r.data),
+  comments: (id) => api.get(`social/posts/${id}/comments/`).then((r) => asList(r.data?.results)),
+  comment: (id, content) => api.post(`social/posts/${id}/comments/`, { content }).then((r) => r.data),
+  profile: (id) => api.get(`social/users/${id}/`).then((r) => r.data),
+  profilePosts: (id, offset = 0) => api.get(`social/users/${id}/posts/`, { params: { offset } }).then((r) => r.data),
+  follow: (id, following) => api.post(`social/users/${id}/follow/`, { following }).then((r) => r.data),
+  connections: (id, kind, offset = 0) => api.get(`social/users/${id}/${kind}/`, { params: { offset } }).then((r) => r.data),
+  people: (q = "", offset = 0) => api.get("social/users/", { params: { q, offset } }).then((r) => r.data),
+  notifications: (offset = 0) => api.get("social/notifications/", { params: { offset } }).then((r) => r.data),
+  readNotifications: (ids) => api.post("social/notifications/", { ids }).then((r) => r.data),
 };
 
 export const assistantApi = {

@@ -1451,6 +1451,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
         return ChatRoom.objects.filter(
             pk=self.room_id,
             is_active=True,
+            room_type=RoomType.PRIVATE,
         ).exists()
 
     @database_sync_to_async
@@ -1464,6 +1465,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             pk=self.room_id,
             participants__user=self.user,
             is_active=True,
+            room_type=RoomType.PRIVATE,
         ).exists()
 
 
@@ -1619,9 +1621,8 @@ class ChatInboxConsumer(AsyncWebsocketConsumer):
         payload = {key: value for key, value in event.items() if key != "type"}
         await self.send(text_data=json.dumps({"type": "status.updated", **payload}))
 
-    async def inbox_call_changed(self, event):
-        payload = {key: value for key, value in event.items() if key != "type"}
-        await self.send(text_data=json.dumps({"type": "calls.updated", **payload}))
+    async def inbox_social_changed(self, event):
+        await self.send(text_data=json.dumps({"type": "social.updated"}))
 
     # Room-level presence events may also be routed here; reuse the handler.
     async def presence_update(self, event):

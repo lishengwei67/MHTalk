@@ -27,17 +27,12 @@ ENV_FILE=".env.prod"
 
 env_value() { grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '"' || true; }
 DOMAIN="$(env_value DOMAIN)"
-TURN_SECRET="$(env_value TURN_SECRET)"
-
 COMPOSE=(docker compose -f docker-compose.prod.yml --env-file "$ENV_FILE")
-if [ -n "$TURN_SECRET" ] && [ "$TURN_SECRET" != "change-me-long-random-string" ]; then
-  COMPOSE+=(--profile turn)
-fi
 
 log() { echo "[deploy $(date +%H:%M:%S)] $*"; }
 
 # Images we build ourselves (web, scheduler, caddy); databases are pinned images.
-own_images() { "${COMPOSE[@]}" config --images | grep -vE '^(postgres|redis|coturn)' | sort -u; }
+own_images() { "${COMPOSE[@]}" config --images | grep -vE '^(postgres|redis)' | sort -u; }
 
 healthy() {
   local web status

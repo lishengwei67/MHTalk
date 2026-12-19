@@ -3,17 +3,14 @@ import { useMediaQuery } from "../../hooks";
 import { realtime } from "../../services/realtime";
 import { setTitleBadge } from "../../services/notify";
 import { consumeLaunchRoom } from "../../services/pwa";
-import { acknowledgeMissedCalls, loadCalls, loadMessages, loadStatus, markRoomRead, setActiveRoom } from "../../store/actions";
+import { loadMessages, loadStatus, markRoomRead, setActiveRoom } from "../../store/actions";
 import { getState, useStore } from "../../store/store";
 import NavRail from "../navigation/NavRail";
 import ChatListPanel from "../chat-list/ChatListPanel";
 import ArchivedPanel from "../chat-list/ArchivedPanel";
-import NewChatPanel from "../chat-list/NewChatPanel";
-import NewContactPanel from "../chat-list/NewContactPanel";
-import NewGroupPanel from "../chat-list/NewGroupPanel";
+import StarredPanel from "../chat-list/StarredPanel";
 import Conversation from "../conversation/Conversation";
 import SearchMessages from "../info/SearchMessages";
-import { CallProvider } from "../calls/CallManager";
 import { AppContext } from "./AppContext";
 import IntroPane from "./IntroPane";
 import ProfileOverlays from "../status/ProfileOverlays";
@@ -24,46 +21,37 @@ import { Spinner } from "../common/ui";
 // Less-used screens load on demand to keep the first download small.
 const StatusPanel = lazy(() => import("../status/StatusPanel"));
 const StatusMain = lazy(() => import("../status/StatusMain"));
-const CallsPanel = lazy(() => import("../calls/CallsPanel"));
-const CallsMain = lazy(() => import("../calls/CallsMain"));
 const AssistantPanel = lazy(() => import("../assistant/AssistantPanel"));
 const AssistantChat = lazy(() => import("../assistant/AssistantChat"));
 const AllMediaDialog = lazy(() => import("../media/AllMediaDialog"));
 const ContactsPanel = lazy(() => import("../contacts/ContactsPanel"));
-const ProfilePanel = lazy(() => import("../profile/ProfilePanel"));
 const SettingsPanel = lazy(() => import("../profile/SettingsPanel"));
-const ContactInfo = lazy(() => import("../info/ContactInfo"));
-const GroupInfo = lazy(() => import("../info/GroupInfo"));
 const MessageInfo = lazy(() => import("../info/MessageInfo"));
 const SharedMedia = lazy(() => import("../info/SharedMedia"));
-const StarredPanel = lazy(() => import("../chat-list/StarredPanel"));
-const CallInfoPanel = lazy(() => import("../calls/CallInfoPanel"));
+const SocialFeed = lazy(() => import("../social/SocialFeed"));
+const SocialCreatePage = lazy(() => import("../social/SocialFeed").then((module) => ({ default: module.SocialCreatePage })));
+const SocialPostDetail = lazy(() => import("../social/SocialFeed").then((module) => ({ default: module.SocialPostDetailPage })));
+const SocialProfile = lazy(() => import("../social/SocialProfile"));
+const EditSocialProfile = lazy(() => import("../social/SocialProfile").then((module) => ({ default: module.EditSocialProfile })));
+const ConnectionsPage = lazy(() => import("../social/SocialProfile").then((module) => ({ default: module.ConnectionsPage })));
 
 const fallback = <div className="panel panel--loading"><Spinner /></div>;
 
 const PANELS = {
   archived: ArchivedPanel,
-  callInfo: CallInfoPanel,
-  newChat: NewChatPanel,
-  newContact: NewContactPanel,
-  newGroup: NewGroupPanel,
+  newChat: ContactsPanel,
   starred: StarredPanel,
 };
 
 const SECTION_PANELS = {
   chats: ChatListPanel,
   status: StatusPanel,
-  calls: CallsPanel,
   contacts: ContactsPanel,
-  profile: ProfilePanel,
-  settings: SettingsPanel,
   ai: AssistantPanel,
   aiChat: ChatListPanel, // MHTalk AI opened from the chat list
 };
 
 const DRAWERS = {
-  contact: ContactInfo,
-  group: GroupInfo,
   messageInfo: MessageInfo,
   search: SearchMessages,
   media: SharedMedia,
@@ -72,11 +60,20 @@ const DRAWERS = {
 export default function MainLayout({ onLogout }) {
   const [section, setSectionState] = useState("chats");
   const [stack, setStack] = useState([]);
+  const [socialStack, setSocialStack] = useState([]);
+  const me = useStore((state) => state.me);
+  const pushSocialPage = useCallback((page) => setSocialStack((current) => {
+    const last = current.at(-1);
+    return last?.type === page.type && last?.userId === page.userId && last?.kind === page.kind ? current : [...current, page];
+  }), []);
+  const popSocialPage = useCallback(() => setSocialStack((current) => current.slice(0, -1)), []);
+  const openSocialProfile = useCallback((userId) => userId && pushSocialPage({ type: "profile", userId }), [pushSocialPage]);
+  const openSocialPost = useCallback((postId) => postId && pushSocialPage({ type: "post", postId }), [pushSocialPage]);
   const [drawer, setDrawer] = useState(null);
   const [mediaOpen, setMediaOpen] = useState(false);
   const activeRoomId = useStore((state) => state.activeRoomId);
-  const activeExists = useStore((state) => Boolean(state.activeRoomId && state.rooms[state.activeRoomId]));
-  const totalUnread = useStore((state) => Object.values(state.rooms).filter((room) => !room.isArchived && room.unread > 0).length);
+  const activeExists = useStore((state) => Boolean(state.activeRoomId && state.rooms[state.activeRoomId] && !state.rooms[state.activeRoomId].isGroup));
+  const totalUnread = useStore((state) => Object.values(state.rooms).filter((room) => !room.isArchived && !room.isGroup && room.unread > 0).length);
   const compact = useMediaQuery("(max-width: 900px)");
 
   useEffect(() => setTitleBadge(totalUnread), [totalUnread]);
@@ -93,15 +90,21 @@ export default function MainLayout({ onLogout }) {
   );
   const popPanel = useCallback(() => setStack((current) => current.slice(0, -1)), []);
   const resetPanels = useCallback(() => setStack([]), []);
-  const openDrawer = useCallback((type, payload = {}) => setDrawer({ type, payload }), []);
+  const openDrawer = useCallback((type, payload = {}) => {
+    if (type === "contact") {
+      setDrawer(null);
+      openSocialProfile(getState().rooms[payload.roomId]?.otherUser?.id);
+      return;
+    }
+    setDrawer({ type, payload });
+  }, [openSocialProfile]);
   const closeDrawer = useCallback(() => setDrawer(null), []);
 
   const setSection = useCallback((next) => {
     setSectionState(next);
     setStack([]);
-    if (next === "calls") {
-      loadCalls().then(acknowledgeMissedCalls);
-    }
+    setSocialStack([]);
+    setDrawer(null);
     if (next === "status") loadStatus();
   }, []);
 
@@ -112,11 +115,13 @@ export default function MainLayout({ onLogout }) {
     setDrawer(null);
     setStack([]);
     setSectionState("aiChat");
+    setSocialStack([]);
   }, []);
 
   const openRoom = useCallback(
     (roomId) => {
-      if (!roomId) return;
+      if (!roomId || getState().rooms[roomId]?.isGroup) return;
+      setSocialStack([]);
       const state = getState();
       setActiveRoom(roomId);
       realtime.openRoom(roomId);
@@ -169,21 +174,17 @@ export default function MainLayout({ onLogout }) {
   // Ctrl+Alt+N new chat, Escape closes the drawer / chat.
   useEffect(() => {
     const onKey = (event) => {
-      if (event.ctrlKey && event.altKey && event.key.toLowerCase() === "n") {
-        event.preventDefault();
-        setSectionState("chats");
-        setStack([{ name: "newChat", props: {} }]);
-      }
+      if (event.key === "Escape" && socialStack.length) popSocialPage();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [socialStack.length, popSocialPage]);
 
   const openMedia = useCallback(() => setMediaOpen(true), []);
 
   const app = useMemo(
-    () => ({ openRoom, closeRoom, openAssistant, setSection, pushPanel, popPanel, resetPanels, openDrawer, closeDrawer, openMedia, onLogout, section, compact }),
-    [openRoom, closeRoom, openAssistant, setSection, pushPanel, popPanel, resetPanels, openDrawer, closeDrawer, openMedia, onLogout, section, compact],
+    () => ({ openRoom, closeRoom, openAssistant, setSection, pushPanel, popPanel, resetPanels, openDrawer, closeDrawer, openMedia, onLogout, section, compact, openSocialProfile, openSocialPost, pushSocialPage, popSocialPage }),
+    [openRoom, closeRoom, openAssistant, setSection, pushPanel, popPanel, resetPanels, openDrawer, closeDrawer, openMedia, onLogout, section, compact, openSocialProfile, openSocialPost, pushSocialPage, popSocialPage],
   );
 
   const SectionPanel = SECTION_PANELS[section] || ChatListPanel;
@@ -193,29 +194,36 @@ export default function MainLayout({ onLogout }) {
 
   const showChat = section === "chats" && activeRoomId && activeExists;
   let main;
-  if (section === "status") main = <StatusMain />;
-  else if (section === "calls") main = <CallsMain />;
+  const socialPage = socialStack.at(-1);
+  const socialMode = Boolean(socialPage || ["social", "create", "profile", "settings"].includes(section));
+  if (socialPage?.type === "profile") main = <SocialProfile key={`profile-${socialPage.userId}`} userId={socialPage.userId} onBack={popSocialPage} />;
+  else if (socialPage?.type === "connections") main = <ConnectionsPage key={`${socialPage.userId}-${socialPage.kind}`} {...socialPage} onBack={popSocialPage} />;
+  else if (socialPage?.type === "post") main = <SocialPostDetail key={`post-${socialPage.postId}`} postId={socialPage.postId} onBack={popSocialPage} />;
+  else if (socialPage?.type === "edit") main = <EditSocialProfile onBack={popSocialPage} />;
+  else if (socialPage?.type === "settings" || section === "settings") main = <div className="social-settings"><SettingsPanel onBack={socialPage ? popSocialPage : () => setSection("profile")} /></div>;
+  else if (section === "profile") main = <SocialProfile key={`self-${me.id}`} userId={me.id} />;
+  else if (section === "social") main = <SocialFeed />;
+  else if (section === "create") main = <SocialCreatePage onBack={() => setSection("social")} />;
+  else if (section === "status") main = <StatusMain />;
   else if (section === "ai" || section === "aiChat") main = <AssistantChat />;
   else if (showChat) main = <Conversation key={activeRoomId} roomId={activeRoomId} />;
   else
     main = (
       <IntroPane
         onNewChat={() => { setSectionState("chats"); setStack([{ name: "newChat", props: {} }]); }}
-        onNewContact={() => { setSectionState("chats"); setStack([{ name: "newContact", props: {} }]); }}
-        onCalls={() => setSection("calls")}
+        onNewContact={() => setSection("contacts")}
       />
     );
 
   // Phones show one pane: a panel opened from inside a chat (e.g. "Add to
   // contacts") brings the side pane forward; closing it returns to the chat.
   const panelOnTop = Boolean(top && top.name !== "archived");
-  const mobileShowsMain = compact && (showChat || section === "ai" || section === "aiChat") && !panelOnTop;
+  const mobileShowsMain = compact && !socialMode && (showChat || section === "ai" || section === "aiChat") && !panelOnTop;
 
   return (
     <AppContext.Provider value={app}>
-      <CallProvider>
-        <div className={`app ${drawer ? "has-drawer" : ""} ${mobileShowsMain ? "is-mobile-main" : ""}`}>
-          <NavRail section={section === "aiChat" ? "chats" : section} onChange={setSection} onOpenMedia={openMedia} />
+        <div className={`app ${drawer ? "has-drawer" : ""} ${mobileShowsMain ? "is-mobile-main" : ""} ${socialMode ? "section-social" : ""}`}>
+          <NavRail section={section === "aiChat" ? "chats" : section} onChange={setSection} />
           <aside className="sidebar">
             <div className="sidebar__stack">
               <Suspense fallback={fallback}><SectionPanel key={section === "aiChat" ? "chats" : section} /></Suspense>
@@ -227,7 +235,7 @@ export default function MainLayout({ onLogout }) {
             </div>
           </aside>
           <main className="main"><Suspense fallback={fallback}>{main}</Suspense></main>
-          {Drawer && showChat ? (
+          {Drawer && showChat && !socialMode ? (
             <aside className="drawer" key={drawer.type}>
               <Suspense fallback={fallback}><Drawer {...drawer.payload} /></Suspense>
             </aside>
@@ -241,7 +249,6 @@ export default function MainLayout({ onLogout }) {
         <ProfileOverlays />
         <UpdatePrompt />
         <ShareReceiver />
-      </CallProvider>
     </AppContext.Provider>
   );
 }

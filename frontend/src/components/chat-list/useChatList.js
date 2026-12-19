@@ -22,7 +22,7 @@ export function matchesQuery(text, query) {
 
 /**
  * Build the visible chat list.
- * @param {"all"|"unread"|"favorites"|"groups"} filter
+ * @param {"all"|"unread"|"notifications"} filter
  * @param {boolean} archived  archived bucket instead of the main list
  */
 export function useChatList({ filter = "all", archived = false, query = "" }) {
@@ -40,8 +40,7 @@ export function useChatList({ filter = "all", archived = false, query = "" }) {
       Object.values(rooms).filter((room) => {
         if (Boolean(room.isArchived) !== archived) return false;
         if (filter === "unread" && !(room.unread > 0 || room.id === activeRoomId)) return false;
-        if (filter === "favorites" && !room.isFavorite) return false;
-        if (filter === "groups" && !room.isGroup) return false;
+        if (room.isGroup) return false;
         // Rooms with no history yet only show while open (like WhatsApp's empty new chat).
         if (!room.lastMessage && !room.isGroup && room.id !== activeRoomId) return false;
         return true;

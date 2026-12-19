@@ -1,8 +1,8 @@
-import { FileText, MessageSquarePlus, Phone, UserPlus } from "lucide-react";
+import { FileText, MessageSquarePlus, UserPlus, UsersRound } from "lucide-react";
 import { LogoMark } from "../common/Icons";
 
 /** Right-hand placeholder shown when no conversation is open. */
-export default function IntroPane({ onNewChat, onNewContact, onCalls }) {
+export default function IntroPane({ onNewChat, onNewContact }) {
   return (
     <section className="intro">
       <div className="intro__card">
@@ -17,11 +17,11 @@ export default function IntroPane({ onNewChat, onNewContact, onCalls }) {
         </button>
         <button type="button" onClick={onNewContact}>
           <span><UserPlus size={22} /></span>
-          Add contact
+          查找用户
         </button>
-        <button type="button" onClick={onCalls}>
-          <span><Phone size={22} /></span>
-          Calls
+        <button type="button" onClick={onNewContact}>
+          <span><UsersRound size={22} /></span>
+          查找用户
         </button>
         <button type="button" onClick={onNewChat}>
           <span><FileText size={22} /></span>

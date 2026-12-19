@@ -6,7 +6,7 @@
 
 ### A real-time messenger in the style of WhatsApp, built and run in production by one developer
 
-Chats · groups · voice and video calls · status · stickers and GIFs · polls · view once · push notifications · installable app
+Private chats · social feed · status · stickers and GIFs · polls · view once · push notifications · installable app
 
 **[🌐 Try it live at mhtalk.duckdns.org](https://mhtalk.duckdns.org)** &nbsp;·&nbsp; [🎬 Demo video](docs/media/demo.mp4) &nbsp;·&nbsp; [📸 Screenshots](#-screenshots) &nbsp;·&nbsp; [🏗 Architecture](#-architecture)
 
@@ -19,7 +19,6 @@ Chats · groups · voice and video calls · status · stickers and GIFs · polls
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
-![WebRTC](https://img.shields.io/badge/WebRTC-calls-333333?logo=webrtc)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
@@ -39,8 +38,8 @@ Chats · groups · voice and video calls · status · stickers and GIFs · polls
 
 | | |
 |---|---|
-| **Scope** | ~90 REST endpoints, 4 WebSocket channels, 5 Django apps, a React single-page app and a PWA service worker |
-| **Quality** | 365 automated backend tests (run on SQLite and PostgreSQL), N+1 query guards, ESLint, Playwright end-to-end runs, GitHub Actions CI |
+| **Scope** | REST APIs for messaging, social feeds and status, 2 WebSocket channels, a React single-page app and a PWA service worker |
+| **Quality** | Automated backend tests (SQLite and PostgreSQL), social feature regression coverage, N+1 query guards, ESLint, GitHub Actions CI |
 | **Performance** (2 vCPU, measured) | 400 WebSocket connections opened in under 3 s · 2,000 requests at 50 concurrency with 0 errors · a message reached 200 open tabs in 120 ms |
 | **Deployment** | Live on a free Oracle Cloud server. Every push to `main` is tested, deployed, health-checked and **rolled back automatically** if it fails |
 | **Operations** | Nightly database and weekly media backups to object storage (30-day retention), uptime monitoring, in-app "new version" prompt |
@@ -49,10 +48,9 @@ Chats · groups · voice and video calls · status · stickers and GIFs · polls
 
 What this project demonstrates beyond the features themselves:
 
-- **Real-time systems at scale.** Every event (messages, receipts, typing, presence, calls) goes through a Redis channel layer, so any number of server processes can run side by side and a message sent through one worker reaches sockets held by another. No state lives in process memory.
-- **Database performance.** Every list endpoint runs a fixed number of queries no matter how much data there is, and tests fail if that ever regresses. Read receipts for hundreds of messages in a large group are written in about 7 queries instead of one pass per message. Connections go through a bounded pool.
+- **Real-time systems at scale.** Every event (messages, receipts, typing, presence, social notifications) goes through a Redis channel layer, so any number of server processes can run side by side and a message sent through one worker reaches sockets held by another. No state lives in process memory.
+- **Database performance.** Every list endpoint runs a fixed number of queries no matter how much data there is, and tests fail if that ever regresses. Read receipts for messages in private chats are written in about 7 queries instead of one pass per message. Connections go through a bounded pool.
 - **Security by design.** Refresh token in an HttpOnly cookie (access token in memory only) with rotation and a blacklist, a strict Content-Security-Policy, permission and privacy checks on every endpoint and socket, rate limiting, link previews protected against SSRF (private and loopback addresses are blocked, even after redirects), and view-once media that is never reachable by URL.
-- **WebRTC calling.** One-to-one and group calls (mesh, up to 8 people) with signalling over WebSockets, screen sharing, and short-lived TURN credentials minted by the server.
 - **Product polish.** A layout closely modelled on WhatsApp Web, a separate phone layout, light and dark themes, an in-browser photo editor (draw, text, shapes, blur, crop), offline support, and Web Push notifications that arrive even when the app is closed.
 - **Media pipeline.** Uploads up to 100 MB, videos trimmed on the server with ffmpeg (stream copy, no re-encode), a built-in photo editor, and an original sticker set generated from code (SVG → WebP).
 - **Web platform depth.** An installable PWA with its own service worker, Web Push, an offline shell, a version-aware "Update now / Later" prompt, and a **Web Share Target**, so photos, videos and GIFs can be shared into MHTalk from other apps on Android.
@@ -83,10 +81,9 @@ What this project demonstrates beyond the features themselves:
 ## ✨ Features
 
 ### Messaging
-- One-to-one and group chats with **live delivery**, single / double / blue ticks per recipient, typing indicators, and online / last seen.
+- Private chats with **live delivery**, single / double / blue ticks per recipient, typing indicators, and online / last seen.
 - Reply, react, edit (15 min), delete for me or for everyone (48 h), star, pin (up to 3 per chat), forward to several chats, copy, and per-member **message info**.
 - **Polls** with single or multiple answers, live results and a "View votes" sheet.
-- **@mentions** in groups, with a member picker and an "@" badge in the chat list.
 - **Disappearing messages** (24 hours / 7 days / 90 days), with server-side expiry and a cleanup job.
 - **View once** photos, videos and voice messages: served once through an authenticated endpoint, never as a public URL.
 - **Link previews** fetched server-side with SSRF protection, **location sharing** with a map preview, and contact cards.
@@ -98,20 +95,11 @@ What this project demonstrates beyond the features themselves:
 - **GIF search** (GIPHY) with quick chips (Haha, Love, Sad, Party…) and recent GIFs from your chats.
 - **Emoji search across every emoji** ("cry", "red heart", "pizza"), a WhatsApp-style panel docked under the composer on phones, and big-emoji messages.
 
-### Groups
-- Admins, add / remove members, promote / demote, exit group.
-- **Group permissions**: control who can edit group info, who can send messages, and who can add members.
-- **Invite links**: share, copy, reset, and a join page that works for signed-out visitors.
-
-### Calls
-- **Voice and video calls** over WebRTC: an incoming-call card, a minimised bar, mute, camera, screen sharing, reactions, and picture-in-picture.
-- **Group calls** for up to 8 people (mesh). Speaking indicators, late join from the chat banner, and a participant sheet.
-- Call history with a missed-call filter, call cards in the chat, and server-issued **TURN** credentials for users on strict networks.
-
 ### Status, privacy & app
-- **Status** (text / photo / video, 24 h) with audience control (my contacts, contacts except…, only share with…), viewers list and reactions. Videos can be **trimmed before posting** (status is limited to 60 seconds, like WhatsApp).
+- **Status** (text / photo / video, 24 h) with audience control (everyone or mutual followers), viewers list and reactions. Videos can be **trimmed before posting** (status is limited to 60 seconds, like WhatsApp).
+- **Social feed** with photo and text posts, a following timeline and discovery feed, comments, likes, profiles, and follower / following lists.
 - **Privacy**: last seen and online, profile photo, about, a read-receipts toggle, blocking (WhatsApp rules), and **delete my account**.
-- **Installable app (PWA)** with an offline shell, a small **"New version — Update now / Later"** card (also in Settings → App update, with release notes), and **Share → MHTalk** from other Android apps. **Web Push notifications** for messages and calls, even when the app is closed.
+- **Installable app (PWA)** with an offline shell, a small **"New version — Update now / Later"** card (also in Settings → App update, with release notes), and **Share → MHTalk** from other Android apps. **Web Push notifications** for messages, even when the app is closed.
 - **Light / dark / system theme**, a WhatsApp-style phone layout (bottom tabs, floating buttons, press-and-hold menus) and the desktop WhatsApp-Web layout.
 - **MHTalk AI**: an assistant chat that works with free Google Gemini or Groq keys (OpenAI and Anthropic are also supported).
 
@@ -121,24 +109,19 @@ What this project demonstrates beyond the features themselves:
 
 <table>
 <tr>
-<td colspan="2"><img src="docs/screenshots/desktop-dark.png" alt="Desktop, dark theme: family group with a live poll"></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/desktop-light.png" alt="Desktop, light theme: project group chat"><br><sub><b>Light theme</b>: group chat with sender names and colours</sub></td>
+
 <td width="50%"><img src="docs/screenshots/desktop-stickers.png" alt="Sticker panel with the Say it pack"><br><sub><b>Sticker packs</b>: searchable, with Recent and My stickers</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/desktop-update-card.png" alt="New version card"><br><sub><b>Update prompt</b>: Update now or Later, hides itself after 12 s</sub></td>
-<td width="50%"><img src="docs/screenshots/desktop-voice-call.png" alt="Voice call on desktop"><br><sub><b>Calls</b>: voice and video over WebRTC, screen sharing, reactions</sub></td>
+
 </tr>
 </table>
 
 <p align="center">
 <img src="docs/screenshots/phone-chats-dark.png" alt="Chat list on a phone" width="19%">
-<img src="docs/screenshots/phone-group-dark.png" alt="Group chat with a poll" width="19%">
 <img src="docs/screenshots/phone-stickers.png" alt="Sticker panel on a phone" width="19%">
 <img src="docs/screenshots/phone-emoji-search.png" alt="Emoji search for heart" width="19%">
-<img src="docs/screenshots/phone-voice-call.png" alt="Voice call on a phone" width="19%">
 </p>
 <p align="center">
 <img src="docs/screenshots/phone-updates-dark.png" alt="Status updates list" width="19%">
@@ -171,7 +154,6 @@ A few problems that shaped the design, and how they were solved:
 |---|---|
 | Backend | Python 3.13, Django 6, Django REST Framework, SimpleJWT, drf-spectacular (OpenAPI) |
 | Real-time | Django Channels (ASGI), Redis channel layer, uvicorn workers |
-| Calls | WebRTC (mesh), STUN / TURN (coturn) |
 | Database | PostgreSQL 17 (psycopg 3 with a connection pool) |
 | Cache / rate limits | Redis |
 | Frontend | React 19, Vite, lucide-react, a hand-written service worker (PWA + Web Push) |
@@ -191,12 +173,10 @@ flowchart LR
     U <--> R[("Redis<br/>channel layer · cache · rate limits")]
     U <--> P[("PostgreSQL")]
     U -- "Web Push" --> W["Push services"]
-    B <-. "WebRTC media" .-> B2["Other users"]
-    B -. "relay when needed" .- T["coturn (TURN)"]
 ```
 
-- **One inbox socket per tab** (`/ws/chat/inbox/`) keeps the chat list, badges, presence, receipts, calls and status in sync. A room socket carries edits, reactions and typing for the open chat. Sockets reconnect with back-off, and the app re-syncs over REST.
-- **Horizontally scalable.** No shared state lives in process memory: the channel layer, the call-signalling map and the rate limits are in Redis, and presence counters are in PostgreSQL. A message sent through one worker reaches sockets held by any other.
+- **One inbox socket per tab** (`/ws/chat/inbox/`) keeps the chat list, badges, presence, receipts, status and social notifications in sync. A room socket carries edits, reactions and typing for the open chat. Sockets reconnect with back-off, and the app re-syncs over REST.
+- **Horizontally scalable.** No shared state lives in process memory: the channel layer, the rate limits are in Redis, and presence counters are in PostgreSQL. A message sent through one worker reaches sockets held by any other.
 - **Bounded resources.** List endpoints run a fixed number of queries (enforced by tests). Read receipts are batch-processed, there is a PostgreSQL connection pool, and history is paginated.
 
 More detail, including load-test numbers, is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
@@ -251,8 +231,7 @@ production). Templates: [`.env.example`](.env.example) and [`deploy/env.prod.exa
 | `DB_*` or `DATABASE_URL` | PostgreSQL (separate values, or one `postgres://` URL) |
 | `REDIS_URL` | Channel layer, cache, rate limits |
 | `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` | Frontend served from another domain |
-| `TURN_URLS` + `TURN_SECRET` (or `TURN_USERNAME` / `TURN_PASSWORD`) | TURN relay for calls |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push (`python manage.py generate_vapid_keys`) |
+| | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push (`python manage.py generate_vapid_keys`) |
 | `MHTALK_AI_PROVIDER`, `MHTALK_AI_API_KEY` | MHTalk AI (`gemini` and `groq` have free keys) |
 | `USE_S3_MEDIA`, `S3_*` | Store uploads in S3 / Cloudflare R2 / Backblaze B2 |
 | `THROTTLE_*` | Rate limits (login, login per account, register, token refresh, anonymous, user, invite links, link previews) |
@@ -274,9 +253,8 @@ DJANGO_SETTINGS_MODULE=config.settings.test python manage.py test
 cd frontend && npx eslint src pwa && npm run build
 ```
 
-The suite covers messaging rules, blocking, privacy, group permissions,
-invite links, polls, disappearing / view-once messages, the link-preview SSRF
-guard, calls and group calls (including WebSocket signalling), push
+The suite covers messaging rules, blocking, privacy, polls, disappearing / view-once messages, the link-preview SSRF
+guard, social feed relationships, push
 notifications, account deletion, and **N+1 regression tests**: every list
 endpoint must run the same number of queries for 2 and for 6 chats.
 GitHub Actions runs the backend suite on PostgreSQL + Redis and builds the
@@ -288,7 +266,7 @@ frontend on every push ([`.github/workflows/django.yml`](.github/workflows/djang
 
 | Guide | For |
 |---|---|
-| **[docs/DEPLOY_ORACLE.md](docs/DEPLOY_ORACLE.md)** | Step by step: free Oracle Cloud VM, free domain, HTTPS, TURN, backups |
+| **[docs/DEPLOY_ORACLE.md](docs/DEPLOY_ORACLE.md)** | Step by step: free Oracle Cloud VM, free domain, HTTPS, backups |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Architecture, scaling notes, other free options (Render + Neon), AWS |
 | [docs/DEPLOY_REMOTE_CN.md](docs/DEPLOY_REMOTE_CN.md) | 中文：远程演示部署、正式 HTTPS 部署和日常运维 |
 
@@ -296,11 +274,10 @@ Production is a single command:
 
 ```bash
 cp deploy/env.prod.example .env.prod      # fill in your domain and secrets
-docker compose -f docker-compose.prod.yml --env-file .env.prod --profile turn up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 ```
 
-This starts Caddy (HTTPS + app), uvicorn workers, PostgreSQL, Redis, a scheduler
-(disappearing messages) and coturn. Migrations run automatically on start.
+This starts Caddy (HTTPS + app), uvicorn workers, PostgreSQL, Redis and a scheduler. Migrations run automatically on start.
 
 **Release pipeline**
 
@@ -331,10 +308,9 @@ counts, paginated history).
 
 | Stage | Load (rough) | What changes | Why |
 |---|---|---|---|
-| **Now** | up to a few thousand users | One VM: Caddy, uvicorn workers, PostgreSQL, Redis, coturn. CI/CD with rollback, nightly off-site backups. | Cheapest setup that is still safe to update and to recover. |
+| **Now** | up to a few thousand users | One VM: Caddy, uvicorn workers, PostgreSQL and Redis. CI/CD with rollback, nightly off-site backups. | Cheapest setup that is still safe to update and to recover. |
 | **1. Scale out the app** | tens of thousands | Several identical app servers behind a load balancer; managed PostgreSQL and Redis; media on object storage behind a **CDN**. Blue-green or rolling deploys. | Web workers are stateless, so they scale horizontally; WebSockets need no sticky sessions because Redis carries every event. Serving photos from a CDN takes the heaviest traffic off the servers. |
 | **2. Scale reads** | hundreds of thousands | PostgreSQL **read replicas** for chat history, search and media listings; PgBouncer; Redis Cluster for the channel layer. Canary releases to a small share of users first. | Messaging is read-heavy (history, chat lists). Writes stay on the primary; reads spread over replicas. |
-| **3. Bigger calls** | groups above 8 people | An **SFU** (e.g. LiveKit or mediasoup) instead of mesh WebRTC. | In a mesh every person uploads to every other person; an SFU receives one stream each and forwards it. |
 | **4. Partition data** | millions | **Shard** messages by chat id; move fan-out and push notifications to a queue (e.g. Kafka or Redis Streams) with worker pools. | One database eventually can't hold all writes. All messages of one chat stay on one shard, so a conversation never needs a cross-shard query. |
 
 Each step is taken only when measurements show it is needed: sharding or
@@ -345,16 +321,14 @@ adding capacity.
 
 ## 📡 API & real-time events
 
-- Interactive docs at **`/api/docs/`** in development (OpenAPI schema at `/api/schema/`; off or staff-only in production), covering about 90 endpoints under `/api/accounts`, `/api/chat`, `/api/status`, `/api/calls` and `/api/notifications`.
+- Interactive docs at **`/api/docs/`** in development (OpenAPI schema at `/api/schema/`; off or staff-only in production), covering about 90 endpoints under `/api/accounts`, `/api/chat`, `/api/status`, `/api/social` and `/api/notifications`.
 - Authentication: `Authorization: Bearer <access token>` (JWT). Login returns the access token and sets the refresh token as an HttpOnly cookie; `POST /api/accounts/token/refresh/` rotates it.
 - WebSockets (`?token=<access>`):
 
 | Socket | Purpose |
 |---|---|
-| `/ws/chat/inbox/` | Per-user stream: new messages, receipts, typing, presence, room / profile / contacts / status / calls updates |
+| `/ws/chat/inbox/` | Per-user stream: new messages, receipts, typing, presence, room / profile / status / social notification updates |
 | `/ws/chat/<room_id>/` | Open conversation: edits, deletions, reactions, pins, poll votes, view-once state |
-| `/ws/calls/inbox/` | Incoming calls |
-| `/ws/calls/<room_id>/` | Call signalling (offer / answer / ICE), participants, mute and camera state |
 
 ---
 
@@ -362,16 +336,15 @@ adding capacity.
 
 ```
 apps/
-  accounts/        users, profiles, contacts, privacy, account deletion
+  accounts/        users, profiles, privacy, account deletion
   chat/            rooms, messages, receipts, polls, mentions, disappearing,
-                   view once, link previews, group permissions, invite links,
+                   view once, link previews,
                    AI assistant, WebSocket consumers
   status/          24-hour status updates and audience rules
-  calls/           1:1 and group calls, signalling, ring timeouts, history
   notifications/   Web Push subscriptions and delivery
 config/            settings (base / development / production / test), ASGI, URLs, health
 frontend/
-  src/components/  chat list, conversation, messages, media, calls, status, settings…
+  src/components/  chat list, conversation, messages, media, status, social feed, settings…
   src/store/       real-time store and actions
   src/services/    sockets, notifications, theme
   pwa/             service worker + build plugin
@@ -390,10 +363,9 @@ docker-compose.prod.yml   production stack
 - **Content-Security-Policy everywhere.** No inline or `eval`'d scripts (the React app, the offline page, Django's API and admin), `frame-ancestors 'none'` plus `X-Frame-Options: DENY`, and uploaded HTML/SVG files are sandboxed and downloaded instead of rendered.
 - **Brute-force limits.** Login is limited per IP and per phone number, plus registration and token refresh (429 with `Retry-After` after about 5 tries a minute), with counters in Redis.
 - **Nothing public that shouldn't be.** In production the Django admin lives on a secret path (optionally IP-restricted), and Swagger/the OpenAPI schema are off (or staff-only).
-- Every room, message, call and status endpoint checks membership: 404 when the object doesn't exist, 403 when you're not a participant (covered by tests). Privacy rules are enforced on the server before data leaves the API. Passwords use Django's hashers.
-- List endpoints are bounded (`max_page_size` 100, call history paginated, message history windowed).
+- Every room, message and status endpoint checks membership: 404 when the object doesn't exist, 403 when you're not a participant (covered by tests). Privacy rules are enforced on the server before data leaves the API. Passwords use Django's hashers.
+- List endpoints are bounded (`max_page_size` 100, message history windowed).
 - View-once files are never publicly addressable. Link previews block private, loopback and link-local addresses (including after redirects).
-- TURN credentials are short-lived and minted per user; no secrets ship in the JavaScript.
 - Production runs behind HTTPS with secure cookies, HSTS with `includeSubDomains`, `nosniff` and a strict referrer policy; `/api/health/` is the public uptime probe.
 - Messages are stored on the server (no end-to-end encryption). This is a portfolio project, not a replacement for WhatsApp.
 
@@ -411,9 +383,9 @@ docker-compose.prod.yml   production stack
 
 **Muhammad Haseeb**: backend and full-stack developer.
 
-I designed and built MHTalk end to end: the data model, the REST API and WebSocket protocol, the real-time and calling layers, the React interface, the test suite and the production deployment.
+I designed and built MHTalk end to end: the data model, the REST API and WebSocket protocol, the real-time and social layers, the React interface, the test suite and the production deployment.
 
-**Skills shown here:** Python · Django · Django REST Framework · Django Channels · WebSockets · PostgreSQL · Redis · WebRTC · React · JavaScript · PWA / service workers · REST API design · system design · query optimisation · automated testing · Docker · CI/CD · GitHub Actions · Linux servers · Oracle Cloud · backups and monitoring.
+**Skills shown here:** Python · Django · Django REST Framework · Django Channels · WebSockets · PostgreSQL · Redis · React · JavaScript · PWA / service workers · REST API design · system design · query optimisation · automated testing · Docker · CI/CD · GitHub Actions · Linux servers · Oracle Cloud · backups and monitoring.
 
 I'm open to backend and full-stack roles and to freelance projects.
 

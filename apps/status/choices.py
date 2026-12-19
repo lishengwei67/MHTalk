@@ -23,6 +23,8 @@ class StatusVisibility(models.TextChoices):
         "Everyone",
     )
 
+    MUTUALS = ("MUTUALS", "Mutual followers")
+
     CONTACTS_EXCEPT = (
         "CONTACTS_EXCEPT",
         "My Contacts Except",

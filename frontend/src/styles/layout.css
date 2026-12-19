@@ -341,6 +341,7 @@
     background: var(--panel-bg);
     border-top: 1px solid var(--divider);
   }
+  .tabbar__group { display: flex; flex: 1; align-items: stretch; justify-content: space-around; }
   .tabbar__btn {
     flex: 1 1 0;
     min-width: 0;
@@ -388,6 +389,8 @@
   .tabbar__btn.is-active .tabbar__label {
     font-weight: 600;
   }
+  .tabbar__btn.nav-create .tabbar__pill { width: 46px; height: 36px; border-radius: 13px; background: var(--accent); color: var(--badge-text); }
+  .tabbar__btn.nav-create .tabbar__label { display: none; }
   .tabbar__badge {
     position: absolute;
     top: -3px;
@@ -490,3 +493,9 @@
     padding-bottom: 88px;
   }
 }
+
+.rail__btn.nav-create { background: var(--accent); color: var(--badge-text); }
+.tabbar__group { display: flex; flex: 1; align-items: stretch; justify-content: space-around; }
+.tabbar__btn.nav-create .tabbar__pill { width: 46px; height: 36px; border-radius: 12px; background: var(--accent); color: var(--badge-text); }
+.tabbar__btn.nav-create .tabbar__label { display: none; }
+.rail__btn.nav-create { background: var(--accent); color: var(--badge-text); }

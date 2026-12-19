@@ -292,6 +292,7 @@ class ChatRoomInfoAPIView(APIView):
             pk=pk,
             participants__user=request.user,
             is_active=True,
+            room_type=RoomType.PRIVATE,
         )
 
     def get(self, request, pk):
@@ -417,6 +418,7 @@ class ChatRoomListAPIView(generics.ListAPIView):
         queryset = ChatRoom.objects.filter(
             participants__user=user,
             is_active=True,
+            room_type=RoomType.PRIVATE,
         )
         if archived in ("true", "false"):
             queryset = queryset.filter(
@@ -513,6 +515,7 @@ class ChatRoomDetailAPIView(generics.RetrieveAPIView):
             .filter(
                 participants__user=self.request.user,
                 is_active=True,
+                room_type=RoomType.PRIVATE,
             )
             .select_related(
                 "created_by",
@@ -1748,6 +1751,11 @@ class CreatePrivateChatAPIView(APIView):
                 status=status.HTTP_200_OK,
             )
 
+        from apps.social.models import Follow
+
+        if not Follow.objects.filter(follower=request.user, following=other_user).exists():
+            return Response({"detail": "请先关注对方，再发起聊天。"}, status=status.HTTP_403_FORBIDDEN)
+
         with transaction.atomic():
 
             room = ChatRoom.objects.create(
@@ -2198,7 +2206,7 @@ class DeleteMessagesForMeAPIView(APIView):
             # No DISTINCT here: PostgreSQL rejects "SELECT DISTINCT ... FOR
             # UPDATE". Filtering rooms through a subquery avoids duplicate rows.
             # Deleted-for-everyone placeholders can also be removed for me.
-            my_rooms = Participant.objects.filter(user=request.user).values("room_id")
+            my_rooms = Participant.objects.filter(user=request.user, room__room_type=RoomType.PRIVATE).values("room_id")
             messages = list(Message.objects.select_for_update().filter(
                 id__in=ids,
                 room_id__in=my_rooms,
@@ -2866,7 +2874,7 @@ class AllSharedMediaAPIView(APIView):
     @extend_schema(summary="Media, docs and links from all chats", tags=["Chat"])
     def get(self, request):
         kind = request.query_params.get("kind", "media")
-        my_rooms = Participant.objects.filter(user=request.user).values("room_id")
+        my_rooms = Participant.objects.filter(user=request.user, room__room_type=RoomType.PRIVATE).values("room_id")
         base = visible_messages_for_user(
             Message.objects.filter(room_id__in=my_rooms, is_deleted=False), request.user
         )
@@ -2906,6 +2914,7 @@ class GlobalMessageSearchAPIView(APIView):
                 Message.objects.filter(
                     room__participants__user=request.user,
                     room__is_active=True,
+                    room__room_type=RoomType.PRIVATE,
                     is_deleted=False,
                     message_type=MessageType.TEXT,
                     content__icontains=query,

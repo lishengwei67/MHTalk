@@ -5,7 +5,6 @@ import {
   sweepExpiredMessages,
   applyReaction,
   applyReceipt,
-  loadCalls,
   loadContacts,
   loadMessages,
   receiveMessage,
@@ -359,12 +358,11 @@ class Realtime {
         this.stop();
         window.dispatchEvent(new Event("mhtalk:signed-out"));
         break;
+      case "social.updated":
+        window.dispatchEvent(new Event("mhtalk:social-updated"));
+        break;
       case "status.updated":
         scheduleStatusReload();
-        break;
-      case "calls.updated":
-        loadCalls();
-        window.dispatchEvent(new CustomEvent("mhtalk:call-changed", { detail: data }));
         break;
       default:
         break;

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import { deleteMessages, forwardMessages } from "../../store/actions";
 import { useStore } from "../../store/store";
-import { contactsByUser, displayUserName, roomTitle, sortRooms, groupAbilities } from "../../utils/messages";
+import { contactsByUser, displayUserName, roomTitle, sortRooms } from "../../utils/messages";
 import { Avatar, Checkbox, Modal, SearchInput, Spinner } from "../common/ui";
 import { canDeleteForEveryone } from "../../utils/rules";
 
@@ -49,7 +49,7 @@ export function ForwardDialog({ messages, onClose, onDone, title = "Forward mess
   const contactMap = useMemo(() => contactsByUser(contacts), [contacts]);
   const list = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return sortRooms(Object.values(rooms).filter((room) => (room.isGroup ? groupAbilities(room, me.id).canSend : room.otherUser && !room.otherUser.is_deleted)))
+    return sortRooms(Object.values(rooms).filter((room) => (!room.isGroup && room.otherUser && !room.otherUser.is_deleted)))
       .map((room) => ({ room, title: roomTitle(room, contactMap, me) }))
       .filter(({ title }) => !term || title.toLowerCase().includes(term));
   }, [rooms, contactMap, me, query]);

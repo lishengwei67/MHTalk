@@ -66,11 +66,7 @@ urlpatterns += [
         "api/status/",
         include("apps.status.urls"),
     ),
-
-    path(
-        "api/calls/",
-        include("apps.calls.urls"),
-    ),
+    path("api/social/", include("apps.social.urls")),
 
     path(
         "api/notifications/",

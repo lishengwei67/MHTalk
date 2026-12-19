@@ -138,7 +138,6 @@ sudo firewall-cmd --reload
 
 1. 创建 DNS A 记录，将域名指向服务器公网 IP。
 2. 云平台安全组和服务器防火墙放行 TCP 80、443。UDP 443 可用于 HTTP/3。
-3. 若启用 TURN 通话中继，再放行 UDP/TCP 3478 和 UDP 49160–49200。未配置 TURN 时不要开放这些端口。
 4. 生产环境只公开 80/443；不公开 PostgreSQL、Redis、Django 或 Vite 的端口。
 
 ### 4.2 创建生产配置
@@ -148,7 +147,6 @@ cd /opt/mhtalk
 cp deploy/env.prod.example .env.prod
 openssl rand -hex 32   # SECRET_KEY
 openssl rand -hex 24   # POSTGRES_PASSWORD
-openssl rand -hex 32   # TURN_SECRET（启用 TURN 时需要）
 nano .env.prod
 ```
 
@@ -193,14 +191,6 @@ Web Push 是可选功能。生成密钥后把它们保存到 `.env.prod`，后�
 docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm web \
   python manage.py generate_vapid_keys --subject mailto:admin@example.com
 ```
-
-如需通话 TURN 服务，配置 `TURN_SECRET`、`TURN_URLS` 和 `TURN_EXTERNAL_IP`，然后使用 `--profile turn` 启动：
-
-```bash
-docker compose -f docker-compose.prod.yml --env-file .env.prod --profile turn up -d --build
-```
-
-若服务器位于 NAT 后，`TURN_EXTERNAL_IP` 填 `公网IP/私网IP`。通话还需要对应的安全组与系统防火墙规则。
 
 ### 4.4 从演示环境切换到正式环境
 
@@ -247,28 +237,67 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod restart web
 
 ### 更新代码
 
+#### 当前公网演示服务（`115.120.208.37`）
+
+当前运行中的演示服务部署在服务器的 `/opt/mhtalk-dev`，浏览器入口是 `http://115.120.208.37:5173`，后端 API 是 `http://115.120.208.37:8001`。前端由独立的 `mhtalk_frontend` 容器运行；Django、PostgreSQL 和 Redis 由该目录下的 Docker Compose 管理。改完本地代码后，可从项目根目录把源码同步到服务器（不会覆盖服务器 `.env`，也不会传输本地依赖目录）：
+
 ```bash
-cd /opt/mhtalk
-git switch main
-git pull --ff-only
+# 在本地 MHTalk 项目根目录执行
+rsync -avz \
+  --exclude='.git/' \
+  --exclude='.env*' \
+  --exclude='node_modules/' \
+  --exclude='frontend/node_modules/' \
+  --exclude='frontend/dist/' \
+  --exclude='media/' \
+  --exclude='staticfiles/' \
+  --exclude='__pycache__/' \
+  ./ root@115.120.208.37:/opt/mhtalk-dev/
 ```
 
-开发模式重新构建并迁移：
+源码同步后，在服务器构建后端镜像、应用数据库迁移并重启服务：
 
 ```bash
-docker compose up -d --build
-docker compose exec web python manage.py migrate
+ssh root@115.120.208.37
+cd /opt/mhtalk-dev
+
+# 如果改了 Django 代码或 Python 依赖，构建后端镜像
+docker compose build web
+
+# 先应用数据库迁移；没有新迁移时此命令也可以安全执行
+docker compose run --rm -T web python manage.py migrate
+
+# 使用新镜像启动后端，并重启挂载源码运行的 Vite 前端
+docker compose up -d web
+docker restart mhtalk_frontend
+
+# 确认容器状态和后端健康检查
+docker compose ps
+curl -fsS http://127.0.0.1:8001/api/health/
+```
+
+前端源码位于服务器的 `/opt/mhtalk-dev/frontend`，并挂载进 `mhtalk_frontend` 容器。只改页面代码时，Vite 通常会自动热更新；按上面的步骤重启可确保新代码载入。如果改了 `frontend/package.json` 或锁文件，还要在服务器安装新依赖：
+
+```bash
+docker exec mhtalk_frontend npm ci
 docker restart mhtalk_frontend
 ```
 
-正式环境推荐使用仓库脚本。它会构建、启动、健康检查，并在应用启动失败时回滚代码和镜像：
+若后端新增数据模型，先在本地生成并提交 Django migration，再同步代码；不要在生产服务器上临时手工改数据库表。上线前建议备份数据库。不要执行 `docker compose down -v`，它会删除数据库卷。
+
+如果服务器目录本身是 Git 工作区，也可以先将代码提交并推送到 GitHub，再在服务器 `/opt/mhtalk-dev` 执行 `git pull --ff-only`，随后仍按上面的步骤迁移和重启。直接同步本地未提交改动时使用前面的 `rsync` 方式。
+
+#### 正式 HTTPS 服务
+
+正式服务使用 `/opt/mhtalk` 下的 `docker-compose.prod.yml`。代码推送到 GitHub 的 `main` 后，仓库 CI 会在检查通过后调用 `deploy/deploy.sh` 自动构建、迁移、健康检查；也可以 SSH 登录服务器，手动运行：
 
 ```bash
+ssh root@<正式服务器地址>
 cd /opt/mhtalk
 bash deploy/deploy.sh
 ```
 
-正式环境迁移在容器入口中自动执行。生产迁移应保持向前兼容，并在更新前备份数据库。
+正式环境脚本会检查服务健康状态，失败时回滚代码和镜像。生产数据库迁移在容器启动时执行；迁移应保持向前兼容，并在更新前备份数据库。
 
 ### 数据库备份与恢复
 
@@ -314,4 +343,4 @@ crontab -l
 
 ## 7. 当前远程演示实例
 
-当前演示栈位于 `/opt/mhtalk-dev`，代码检出提交为 `f32d8d8`。前端以独立的 `mhtalk_frontend` Node 容器运行，后端、PostgreSQL 和 Redis 由 `docker compose` 管理。直接访问地址为 `http://115.120.208.37:5173`；后端健康检查为 `http://115.120.208.37:8001/api/health/`。演示环境的数据库密码和 Django 密钥由服务器单独生成，保存在远端 `.env`，不会写入本仓库。
+当前演示栈位于 `/opt/mhtalk-dev`。前端以独立的 `mhtalk_frontend` Node 容器运行，后端、PostgreSQL 和 Redis 由该目录下的 `docker compose` 管理。直接访问地址为 `http://115.120.208.37:5173`；后端健康检查为 `http://115.120.208.37:8001/api/health/`。演示环境的数据库密码和 Django 密钥由服务器单独生成，保存在远端 `.env`，不会写入本仓库。当前演示服务的更新步骤见“5. 日常运维 → 更新代码”。

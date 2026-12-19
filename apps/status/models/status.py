@@ -47,7 +47,7 @@ class Status(models.Model):
     visibility = models.CharField(
         max_length=25,
         choices=StatusVisibility.choices,
-        default=StatusVisibility.CONTACTS,
+        default=StatusVisibility.EVERYONE,
     )
 
     background_color = models.CharField(

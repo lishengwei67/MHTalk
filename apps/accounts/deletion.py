@@ -3,8 +3,8 @@ Settings > Account > Delete my account.
 
 Like WhatsApp, deleting an account:
 
-* removes the profile photo, about and every status update,
-* deletes the user's saved contacts (and other people's saved entries for
+* removes the profile photo, about, status updates and social posts,
+* removes social follows, likes and comments, plus the user's saved contacts (and other people's saved entries for
   this number, so the number can be registered again by someone new),
   blocks and push subscriptions (when that feature is installed),
 * removes the user from every group (members see "X left"),
@@ -72,6 +72,21 @@ def _delete_statuses(user):
     Status.objects.filter(user=user).delete()
 
 
+def _delete_social_data(user):
+    """Remove social media and relationships before the account is anonymised."""
+    from django.db.models import Q
+
+    from apps.social.models import Follow, Post, PostComment, PostLike, SocialNotification
+    from apps.social.views import delete_post
+
+    for post in Post.objects.filter(author=user):
+        delete_post(post)
+    SocialNotification.objects.filter(Q(actor=user) | Q(recipient=user)).delete()
+    PostComment.objects.filter(author=user).delete()
+    PostLike.objects.filter(user=user).delete()
+    Follow.objects.filter(Q(follower=user) | Q(following=user)).delete()
+
+
 def _delete_push_subscriptions(user):
     """Delete push subscriptions if a push feature is installed."""
     for model in django_apps.get_models():
@@ -111,6 +126,7 @@ def delete_account(user):
     with transaction.atomic():
         _leave_groups(user)
         _delete_statuses(user)
+        _delete_social_data(user)
         Contact.objects.filter(owner=user).delete()
         Contact.objects.filter(contact_user=user).delete()
         BlockedUser.objects.filter(blocked_by=user).delete()
@@ -130,6 +146,9 @@ def delete_account(user):
             profile.profile_picture = None
             profile.display_name = DELETED_ACCOUNT_NAME
             profile.about = ""
+            profile.gender = ""
+            profile.city = ""
+            profile.birth_date = None
             profile.is_online = False
             profile.active_connections = 0
             profile.last_seen = timezone.now()

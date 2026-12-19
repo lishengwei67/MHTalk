@@ -206,7 +206,7 @@ class UploadStatusSerializer(serializers.ModelSerializer):
 
                     attrs["media"] = trim_upload(media, trim_start or 0, trim_end)
 
-        visibility = attrs.get("visibility", StatusVisibility.CONTACTS)
+        visibility = attrs.get("visibility", StatusVisibility.EVERYONE)
         user_ids = list(dict.fromkeys(attrs.get("users") or []))
         if visibility in (StatusVisibility.CONTACTS_EXCEPT, StatusVisibility.ONLY_SHARE_WITH):
             if visibility == StatusVisibility.ONLY_SHARE_WITH and not user_ids:
@@ -284,30 +284,10 @@ class StatusPrivacySerializer(serializers.Serializer):
             user.id for user in attrs["users"]
         }
 
-        # Users saved by the status owner.
-        owner_saved_ids = set(
-            Contact.objects.filter(
-                owner_id=status.user_id,
-            ).values_list(
-                "contact_user_id",
-                flat=True,
-            )
-        )
+        # Contacts and followed users share the same audience rules.
+        from .utils import saved_contact_ids, saved_by_ids
 
-        # Users who have also saved the status owner.
-        mutual_contact_ids = set(
-            Contact.objects.filter(
-                owner_id__in=owner_saved_ids,
-                contact_user_id=status.user_id,
-            ).values_list(
-                "owner_id",
-                flat=True,
-            )
-        )
-
-        valid_selected_ids = (
-            owner_saved_ids & mutual_contact_ids
-        )
+        valid_selected_ids = saved_contact_ids(status.user_id) & saved_by_ids(status.user_id)
 
         invalid_ids = selected_user_ids - valid_selected_ids
 

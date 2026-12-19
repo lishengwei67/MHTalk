@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Eye, Image as ImageIcon, Info, MessageSquareText, Phone, Video } from "lucide-react";
+import { Eye, Image as ImageIcon, Info } from "lucide-react";
 import { useApp } from "../layout/AppContext";
-import { useCalls } from "../calls/callContext";
 import { Avatar, Menu } from "../common/ui";
 import Lightbox from "../media/Lightbox";
 import StatusViewer from "./StatusViewer";
@@ -10,21 +9,16 @@ import { getOverlay, openPhoto, openUserStatus, setOverlay, subscribeOverlay } f
 
 function ProfilePeek({ room, title, photo, onClose }) {
   const app = useApp();
-  const calls = useCalls();
   const run = (fn) => () => {
     onClose();
     fn();
   };
   const actions = [
-    { label: "Message", icon: MessageSquareText, onClick: () => app.openRoom(room.id) },
-    !room.isGroup && { label: "Voice call", icon: Phone, onClick: () => calls?.startCall(room, "audio") },
-    !room.isGroup && { label: "Video call", icon: Video, onClick: () => calls?.startCall(room, "video") },
     {
-      label: "Info",
+      label: "个人主页",
       icon: Info,
       onClick: () => {
-        app.openRoom(room.id);
-        window.setTimeout(() => app.openDrawer(room.isGroup ? "group" : "contact", { roomId: room.id }), 50);
+        app.openSocialProfile(room.otherUser?.id);
       },
     },
   ].filter(Boolean);
@@ -49,6 +43,7 @@ function ProfilePeek({ room, title, photo, onClose }) {
 }
 
 export default function ProfileOverlays() {
+  const app = useApp();
   const current = useSyncExternalStore(subscribeOverlay, getOverlay);
   if (!current) return null;
   const close = () => setOverlay(null);
@@ -74,7 +69,7 @@ export default function ProfileOverlays() {
           items={[
             current.photo && { label: "View profile picture", icon: ImageIcon, onClick: () => openPhoto(current.title, current.photo) },
             { label: "View status", icon: Eye, onClick: () => openUserStatus(current.userId) },
-            current.onInfo && { label: "Contact info", icon: Info, onClick: current.onInfo },
+            current.userId && { label: "个人主页", icon: Info, onClick: () => app.openSocialProfile(current.userId) },
           ].filter(Boolean)}
         />
       );

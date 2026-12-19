@@ -22,7 +22,7 @@ Contact relations are loaded lazily, at most once per request, so list
 endpoints keep a constant number of queries.
 """
 
-from .models import Contact, Profile
+from .models import Profile
 
 EVERYONE = Profile.PRIVACY_EVERYONE
 CONTACTS = Profile.PRIVACY_CONTACTS
@@ -55,17 +55,19 @@ class PrivacyViewer:
     def saved_me(self):
         """Ids of users who have the viewer in their saved contacts."""
         if self._saved_me is None:
-            self._saved_me = set(
-                Contact.objects.filter(contact_user_id=self.viewer_id).values_list("owner_id", flat=True)
-            ) if self.viewer_id else set()
+            from apps.social.models import Follow
+            self._saved_me = set()
+            if self.viewer_id:
+                self._saved_me.update(Follow.objects.filter(following_id=self.viewer_id).values_list("follower_id", flat=True))
         return self._saved_me
 
     def my_contacts(self):
         """Ids of users the viewer saved in their own contacts."""
         if self._my_contacts is None:
-            self._my_contacts = set(
-                Contact.objects.filter(owner_id=self.viewer_id).values_list("contact_user_id", flat=True)
-            ) if self.viewer_id else set()
+            from apps.social.models import Follow
+            self._my_contacts = set()
+            if self.viewer_id:
+                self._my_contacts.update(Follow.objects.filter(follower_id=self.viewer_id).values_list("following_id", flat=True))
         return self._my_contacts
 
 
@@ -193,6 +195,9 @@ def apply_user_privacy(data, user, ctx):
                 "display_name": DELETED_ACCOUNT_NAME,
                 "profile_picture": None,
                 "about": "",
+                "gender": "",
+                "city": "",
+                "birth_date": None,
                 "is_online": False,
                 "last_seen": None,
             })
@@ -205,10 +210,14 @@ def apply_user_privacy(data, user, ctx):
 
     if not isinstance(profile_data, dict) or profile is None:
         return data
+    if not getattr(profile, "show_birth_date", False):
+        profile_data.pop("birth_date", None)
     if not can_see_photo(profile, owner_id, ctx):
         profile_data["profile_picture"] = None
     if not can_see_about(profile, owner_id, ctx):
         profile_data["about"] = ""
+        profile_data["gender"] = ""
+        profile_data["city"] = ""
     if not can_see_online(profile, owner_id, ctx):
         profile_data["is_online"] = False
     if not can_see_last_seen(profile, owner_id, ctx):

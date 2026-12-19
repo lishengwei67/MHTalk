@@ -8,17 +8,17 @@ export default function StatusMain() {
     <section className="intro intro--status">
       <div className="intro__card">
         <span className="status-art"><StatusIcon size={72} /></span>
-        <h2>Share status updates</h2>
-        <p>Share photos, videos and text that disappear after 24 hours.</p>
+        <h2>分享状态</h2>
+        <p>分享会在 24 小时后消失的照片、视频和文字。</p>
       </div>
       <div className="intro__actions">
         <button type="button" onClick={() => start("text")}>
           <span><Pencil size={22} /></span>
-          Text status
+          文字状态
         </button>
         <button type="button" onClick={() => start("media")}>
           <span><Camera size={22} /></span>
-          Photo and video
+          照片和视频
         </button>
       </div>
     </section>

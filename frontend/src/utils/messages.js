@@ -263,7 +263,6 @@ export function normalizeRoom(raw, myId) {
     unread: Number(raw.unread_count || 0),
     isPinned: Boolean(raw.is_pinned),
     pinnedAt: raw.pinned_at || null,
-    isFavorite: Boolean(raw.is_favorite),
     isArchived: Boolean(raw.is_archived),
     isMuted: Boolean(raw.is_muted),
     mutedUntil: raw.muted_until || null,

@@ -232,9 +232,12 @@ class UpdateProfileAPIView(APIView):
         remove_picture = str(request.data.get("remove_picture", "")).lower() in ("1", "true", "on", "yes")
         data = {
             key: request.data.get(key)
-            for key in ("display_name", "about", "profile_picture")
+            for key in ("display_name", "about", "profile_picture", "gender", "birth_date", "city")
             if key in request.data
         }
+
+        if data.get("birth_date") == "":
+            data["birth_date"] = None
 
         serializer = ProfileSerializer(
             profile,
@@ -346,9 +349,8 @@ class ContactListCreateAPIView(ListCreateAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = ContactSerializer
 
-    def perform_create(self, serializer):
-        serializer.save()
-        _notify_contacts_changed(self.request.user)
+    def create(self, request, *args, **kwargs):
+        return Response({"detail": "请通过昵称查找并关注用户。"}, status=status.HTTP_410_GONE)
 
     def get_queryset(self):
         return Contact.objects.filter(owner=self.request.user).select_related("contact_user", "contact_user__profile").order_by("name", "contact_user__phone_number")
@@ -358,9 +360,8 @@ class ContactDetailAPIView(RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated]
     serializer_class = ContactSerializer
 
-    def perform_update(self, serializer):
-        serializer.save()
-        _notify_contacts_changed(self.request.user)
+    def update(self, request, *args, **kwargs):
+        return Response({"detail": "请通过关注管理联系人。"}, status=status.HTTP_410_GONE)
 
     def perform_destroy(self, instance):
         instance.delete()

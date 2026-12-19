@@ -4,7 +4,6 @@ import { authApi } from "./api/endpoints";
 import { Spinner, ToastHost } from "./components/common/ui";
 import DialogHost from "./components/common/DialogHost";
 import { LogoMark } from "./components/common/Icons";
-import JoinGroupDialog from "./components/join/JoinGroupDialog";
 import MainLayout from "./components/layout/MainLayout";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
@@ -13,20 +12,6 @@ import { realtime } from "./services/realtime";
 import { forgetBackgroundPushOnLogout, syncBackgroundPush } from "./services/push";
 import { bootstrap } from "./store/actions";
 import { dispatch, useStore } from "./store/store";
-
-const AFTER_LOGIN_KEY = "mhtalk:after-login";
-const JOIN_PATTERN = /^\/join\/([A-Za-z0-9_-]{1,64})$/;
-
-/** Where to go after signing in (e.g. back to a /join/<code> link). */
-function takeAfterLogin() {
-  try {
-    const path = sessionStorage.getItem(AFTER_LOGIN_KEY);
-    sessionStorage.removeItem(AFTER_LOGIN_KEY);
-    return path && JOIN_PATTERN.test(path) ? path : "/";
-  } catch {
-    return "/";
-  }
-}
 
 /**
  * Auth gate + routing.
@@ -37,7 +22,6 @@ function takeAfterLogin() {
  */
 export default function App() {
   const path = usePathname();
-  const joinCode = JOIN_PATTERN.exec(path)?.[1] || null;
   const me = useStore((state) => state.me);
   // The refresh token is an HttpOnly cookie JavaScript can't see, so every
   // start-up asks the server whether a session exists.
@@ -101,16 +85,9 @@ export default function App() {
     if (checking) return;
     const isAuthRoute = path === "/login" || path === "/signup";
     if (!me && !isAuthRoute) {
-      if (JOIN_PATTERN.test(path)) {
-        try {
-          sessionStorage.setItem(AFTER_LOGIN_KEY, path);
-        } catch {
-          /* storage unavailable */
-        }
-      }
       navigate("/login", { replace: true });
     }
-    if (me && isAuthRoute) navigate(takeAfterLogin(), { replace: true });
+    if (me && isAuthRoute) navigate("/", { replace: true });
   }, [checking, me, path]);
 
   const handleAuthenticated = useCallback(
@@ -118,7 +95,7 @@ export default function App() {
       tokens.set({ access });
       await startSession(user);
       // The route guard may already have moved on (e.g. back to /join/<code>).
-      if (["/login", "/signup"].includes(window.location.pathname)) navigate(takeAfterLogin(), { replace: true });
+      if (["/login", "/signup"].includes(window.location.pathname)) navigate("/", { replace: true });
     },
     [startSession],
   );
@@ -148,7 +125,6 @@ export default function App() {
     content = (
       <>
         <MainLayout onLogout={handleLogout} />
-        {joinCode ? <JoinGroupDialog key={joinCode} code={joinCode} /> : null}
       </>
     );
   }

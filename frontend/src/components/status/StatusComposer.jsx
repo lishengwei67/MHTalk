@@ -16,7 +16,7 @@ import VideoTrimmer from "../media/VideoTrimmer";
 import { useTrimLoop } from "../media/useTrimLoop";
 
 const FONTS = ["inherit", "Georgia, serif", "'Courier New', monospace", "'Trebuchet MS', sans-serif"];
-const LABELS = { CONTACTS: "My contacts", CONTACTS_EXCEPT: "My contacts except…", ONLY_SHARE_WITH: "Only share with…", EVERYONE: "Everyone" };
+const LABELS = { CONTACTS: "关注好友", CONTACTS_EXCEPT: "部分关注好友", ONLY_SHARE_WITH: "指定关注好友", EVERYONE: "所有人", MUTUALS: "互关好友" };
 
 /** Create a text, photo or video status (24h). */
 export default function StatusComposer({ initialFile, mode = "text", onClose }) {
@@ -55,11 +55,11 @@ export default function StatusComposer({ initialFile, mode = "text", onClose }) 
 
   async function publish() {
     if (isText && !text.trim()) {
-      toast.error("Type a status first.");
+      toast.error("请先填写状态内容。");
       return;
     }
     if (privacy.visibility === "ONLY_SHARE_WITH" && !privacy.users.length) {
-      toast.error("Status privacy is set to “Only share with…” but no contacts are selected.");
+      toast.error("请先选择状态可见对象。");
       return;
     }
     setBusy(true);
@@ -79,17 +79,17 @@ export default function StatusComposer({ initialFile, mode = "text", onClose }) 
         (event) => event.total && setProgress(Math.round((event.loaded / event.total) * 100)),
       );
       await loadStatus();
-      toast.success("Status posted");
+      toast.success("状态已发布");
       onClose();
     } catch (error) {
-      toast.error(errorMessage(error, "Couldn't post the status."));
+      toast.error(errorMessage(error, "状态发布失败。"));
       setBusy(false);
     }
   }
 
   if (editing && file && !isVideo) {
     return createPortal(
-      <div className="status-composer status-composer--editing" role="dialog" aria-label="Edit photo">
+      <div className="status-composer status-composer--editing" role="dialog" aria-label="编辑图片">
         <ImageEditor
           file={file}
           url={url}
@@ -105,18 +105,18 @@ export default function StatusComposer({ initialFile, mode = "text", onClose }) 
   }
 
   return createPortal(
-    <div className={`status-composer ${isText ? "" : "status-composer--media"}`} style={isText ? { background: color } : undefined} role="dialog" aria-label="New status">
+    <div className={`status-composer ${isText ? "" : "status-composer--media"}`} style={isText ? { background: color } : undefined} role="dialog" aria-label="发布状态">
       <div className="status-composer__top">
-        <IconButton icon={X} label="Close" onClick={onClose} />
+        <IconButton icon={X} label="关闭" onClick={onClose} />
         {isText ? (
           <div className="status-composer__tools">
-            <span ref={emojiRef}><IconButton icon={Smile} label="Emoji" onClick={() => setEmojiOpen((value) => !value)} /></span>
-            <IconButton icon={Type} label="Change font" onClick={() => setFont((value) => (value + 1) % FONTS.length)} />
-            <IconButton icon={Palette} label="Change color" onClick={() => setColor(STATUS_COLORS[(STATUS_COLORS.indexOf(color) + 1) % STATUS_COLORS.length])} />
+            <span ref={emojiRef}><IconButton icon={Smile} label="表情" onClick={() => setEmojiOpen((value) => !value)} /></span>
+            <IconButton icon={Type} label="切换字体" onClick={() => setFont((value) => (value + 1) % FONTS.length)} />
+            <IconButton icon={Palette} label="切换颜色" onClick={() => setColor(STATUS_COLORS[(STATUS_COLORS.indexOf(color) + 1) % STATUS_COLORS.length])} />
           </div>
         ) : file && !isVideo ? (
           <div className="status-composer__tools">
-            <IconButton icon={Crop} label="Crop, rotate and draw" onClick={() => setEditing(true)} />
+            <IconButton icon={Crop} label="裁剪、旋转和涂鸦" onClick={() => setEditing(true)} />
           </div>
         ) : null}
       </div>
@@ -130,7 +130,7 @@ export default function StatusComposer({ initialFile, mode = "text", onClose }) 
             style={{ fontFamily: FONTS[font] }}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Type a status"
+            placeholder="此刻的想法…"
             maxLength={700}
             autoFocus
           />
@@ -159,13 +159,13 @@ export default function StatusComposer({ initialFile, mode = "text", onClose }) 
         {!isText ? (
           <div className="status-composer__caption">
             <span ref={captionEmojiRef}>
-              <IconButton icon={Smile} label="Emoji" onClick={() => setCaptionEmoji((value) => !value)} />
+              <IconButton icon={Smile} label="表情" onClick={() => setCaptionEmoji((value) => !value)} />
             </span>
             <input
               value={caption}
               onChange={(event) => setCaption(event.target.value)}
               onKeyDown={(event) => event.key === "Enter" && !busy && publish()}
-              placeholder="Add a caption"
+              placeholder="添加说明"
               maxLength={700}
               autoFocus
             />
@@ -187,7 +187,7 @@ export default function StatusComposer({ initialFile, mode = "text", onClose }) 
             <span>Status ({audienceLabel})</span>
             <ChevronRight size={15} />
           </button>
-          <button type="button" className="fab status-composer__send" onClick={publish} disabled={busy} aria-label="Post status">
+          <button type="button" className="fab status-composer__send" onClick={publish} disabled={busy} aria-label="发布状态">
             {busy ? <span className="fab__progress">{progress ? `${progress}%` : <Spinner size={18} className="spinner--dark" />}</span> : <Send size={22} />}
           </button>
         </div>
@@ -197,7 +197,7 @@ export default function StatusComposer({ initialFile, mode = "text", onClose }) 
           title="Choose audience"
           className="status-privacy-modal"
           onClose={() => setPrivacyOpen(false)}
-          footer={<button type="button" className="btn btn--primary" onClick={() => setPrivacyOpen(false)}>Done</button>}
+          footer={<button type="button" className="btn btn--primary" onClick={() => setPrivacyOpen(false)}>完成</button>}
         >
           <StatusPrivacyEditor
             value={privacy}
